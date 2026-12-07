@@ -13,5 +13,15 @@
     "db:seed": "pnpm --filter @called/db seed",
     "e2e": "pnpm --filter @called/api e2e"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "pnpm": {
+    "overrides": {
+      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "ws@>=7.0.0 <8.0.0": "^7.5.10",
+      "postcss@<8.5.18": "^8.5.18",
+      "decode-uri-component@<0.5.1": "^0.5.1"
+    }
+  }
 }

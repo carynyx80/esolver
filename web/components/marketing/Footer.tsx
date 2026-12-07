@@ -77,7 +77,7 @@ export function SiteFooter() {
       </div>
       <p className="mt-6 max-w-4xl text-[11.5px] leading-relaxed text-mute">
         © {new Date().getFullYear()} {APP_NAME}. Prediction markets involve risk: you can lose your entire stake. Balances are held off-chain by the
-        operator. Not available where prohibited. Nothing here is financial advice. Figures marked “Paper” are demo values.
+        operator. Not available where prohibited. Nothing here is financial advice.
       </p>
     </footer>
   );

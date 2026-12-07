@@ -28,8 +28,8 @@ export const FAQS: { q: string; a: string }[] = [
     a: "Proof of reserves compares the company wallet's on-chain USDC balance with total user liabilities from the ledger, refreshed live.",
   },
   {
-    q: "What's paper mode?",
-    a: `A test mode that simulates deposits, fills and settlement with fake USDC: real market prices, no real money. Stakes range from $${LIMITS.MIN_STAKE / MICRO} to $${(LIMITS.MAX_STAKE / MICRO).toLocaleString("en-US")}.`,
+    q: "How much can I stake?",
+    a: `From $${LIMITS.MIN_STAKE / MICRO} to $${(LIMITS.MAX_STAKE / MICRO).toLocaleString("en-US")} per bet. Parlays combine 2 to 5 legs, with a maximum payout of $${(LIMITS.PARLAY_MAX_PAYOUT / MICRO).toLocaleString("en-US")}.`,
   },
   {
     q: "What are the risks?",

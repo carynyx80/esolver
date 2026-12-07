@@ -8,7 +8,7 @@ import { WRAP } from "@/components/marketing/ui";
 
 export const metadata: Metadata = {
   title: `Docs · ${APP_NAME}`,
-  description: `How ${APP_NAME} works: instant fills, fees, the ${TOKEN_SYMBOL} flywheel, Hyperliquid HIP-4 settlement, deposits and withdrawals on ${ELYSIUM.name}, paper mode and risks.`,
+  description: `How ${APP_NAME} works: instant fills, fees, the ${TOKEN_SYMBOL} flywheel, Hyperliquid HIP-4 settlement, deposits and withdrawals on ${ELYSIUM.name} and risks.`,
 };
 
 const usd = (micro: number) => "$" + (micro / MICRO).toLocaleString("en-US");
@@ -20,7 +20,6 @@ const SECTIONS = [
   { id: "flywheel", title: "Token flywheel" },
   { id: "settlement", title: "Settlement source" },
   { id: "wallet", title: "Deposits & withdrawals" },
-  { id: "paper", title: "Paper mode" },
   { id: "risks", title: "Risks" },
 ];
 
@@ -78,7 +77,7 @@ export default function DocsPage() {
             </h1>
           </div>
           <p className="max-w-md text-[16px] leading-relaxed text-ink-2 lg:col-span-4">
-            Fills, fees, the {TOKEN_SYMBOL} flywheel, settlement, deposits and withdrawals on {ELYSIUM.name}, paper mode and the risks. Plain answers.
+            Fills, fees, the {TOKEN_SYMBOL} flywheel, settlement, deposits and withdrawals on {ELYSIUM.name} and the risks. Plain answers.
           </p>
         </header>
 
@@ -185,12 +184,6 @@ export default function DocsPage() {
               sender address plus an amount nonce, and credits it after {LIMITS.DEPOSIT_CONFIRMATIONS} confirmations. Withdrawals enter a queue; a
               worker signs and sends them from the company wallet. Large withdrawals wait for admin approval, and an operator kill switch can pause
               withdrawals during an incident. Proof of reserves on the homepage compares the wallet&apos;s on-chain balance with total user liabilities.
-            </p>
-
-            <H2 id="paper">Paper mode</H2>
-            <p>
-              With paper mode on, {APP_NAME} uses real market prices but simulated funds: a faucet credits test USDC, fills and hedges are simulated,
-              and settlement follows the real source. Nothing touches real money. Figures marked <strong>paper</strong> on the site are demo values.
             </p>
 
             <H2 id="risks">Risks</H2>

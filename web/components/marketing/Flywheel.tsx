@@ -1,126 +1,139 @@
 import { FEE_SPLIT_BPS, FEES, MICRO, TOKEN_SYMBOL, type Stats } from "@called/core";
 import { CountUp } from "./CountUp";
-import { PaperBadge } from "./PaperBadge";
-import { Reveal } from "./Reveal";
-import { SectionHeading } from "./SectionHeading";
+import { usd } from "./format";
+import { LiveDot, PaperBadge, SectionHead, WRAP } from "./ui";
 
 const SPLITS = [
-  { key: "BURN", label: "Buyback & burn", bps: FEE_SPLIT_BPS.BURN, color: "#D4FF3A" },
-  { key: "JACKPOT", label: "Jackpot & holders", bps: FEE_SPLIT_BPS.JACKPOT_AND_HOLDERS, color: "#FFFFFF" },
-  { key: "OPS", label: "Operations", bps: FEE_SPLIT_BPS.OPS, color: "#8A8A8A" },
+  { key: "burn", label: "Buyback & burn", note: `Swapped to ${TOKEN_SYMBOL}, sent to 0x…dEaD`, bps: FEE_SPLIT_BPS.BURN, bar: "bg-ink text-paper" },
+  { key: "jackpot", label: "Jackpot & holders", note: "Streak jackpot + staker rewards", bps: FEE_SPLIT_BPS.JACKPOT_AND_HOLDERS, bar: "bg-signal text-white" },
+  { key: "ops", label: "Operations", note: "Infra, hedging, team", bps: FEE_SPLIT_BPS.OPS, bar: "hatch bg-paper-3 text-ink" },
 ];
 
-const NODES = [
-  { label: "Callers bet", sub: "every bet & cash-out", pos: "left-1/2 top-0 -translate-x-1/2 -translate-y-1/2" },
-  { label: "Fees", sub: `${FEES.BET_FEE_BPS / 100}% · parlays ${FEES.PARLAY_FEE_BPS / 100}%`, pos: "right-0 top-1/2 translate-x-[40%] -translate-y-1/2" },
-  { label: "Burn + jackpot", sub: "supply ↓ · prizes ↑", pos: "left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2" },
-  { label: "More callers", sub: "bigger pots, lower fees", pos: "left-0 top-1/2 -translate-x-[40%] -translate-y-1/2" },
-];
+function Box({ k, v, dark }: { k: string; v: string; dark?: boolean }) {
+  return (
+    <div className={`rounded-sm border border-ink px-3 py-2 ${dark ? "bg-ink text-paper" : "bg-card"}`}>
+      <p className={`caps !text-[9.5px] ${dark ? "text-paper/70" : "text-mute"}`}>{k}</p>
+      <p className="num mt-0.5 whitespace-nowrap text-[12px] font-medium sm:text-[13px]">{v}</p>
+    </div>
+  );
+}
+
+const Arrow = () => (
+  <svg aria-hidden viewBox="0 0 32 10" className="h-2.5 w-6 shrink-0 text-ink sm:w-8" fill="none" preserveAspectRatio="none">
+    <path d="M0 5h29M25 1l4 4-4 4" stroke="currentColor" strokeWidth="1.3" />
+  </svg>
+);
 
 export function Flywheel({ stats, paper }: { stats: Stats; paper: boolean }) {
-  const R = 70;
-  const C = 2 * Math.PI * R;
-  let acc = 0;
   const burned = Number(stats.totalBurnedTokens) || 0;
+  const ledger = [
+    { k: "Burn bucket (awaiting buyback)", v: usd(stats.burnPoolUsdc, { decimals: 2 }) },
+    { k: "Operations bucket", v: usd(stats.opsPool, { decimals: 2 }) },
+    { k: "Total fees collected", v: usd(stats.totalFees) },
+    { k: "Total volume", v: usd(stats.totalVolume) },
+  ];
   return (
-    <section id="token" className="relative scroll-mt-20 overflow-hidden border-y border-line bg-night">
-      <div className="mx-auto max-w-[1400px] px-5 py-24 sm:px-8 sm:py-36">
-        <SectionHeading
-          index="04"
-          eyebrow={`Token · ${TOKEN_SYMBOL}`}
-          title={
-            <>
-              The fee
-              <br />
-              flywheel.
-            </>
-          }
-          sub={`Every fee is split on-ledger. Half buys back and burns ${TOKEN_SYMBOL} on an Elysium DEX; the rest feeds the jackpot, holders and the lights.`}
-        />
+    <section id="token" aria-labelledby="token-title" className={`${WRAP} scroll-mt-16 pt-20 sm:pt-28`}>
+      <SectionHead
+        id="token-title"
+        folio="04"
+        kicker={`Token · ${TOKEN_SYMBOL}`}
+        title={
+          <>
+            The fee <em className="italic">flywheel.</em>
+          </>
+        }
+        deck={`Every fee is split on the ledger the moment it's booked. Half buys back and burns ${TOKEN_SYMBOL}; the rest feeds the jackpot, holders and the lights.`}
+      />
 
-        <div className="mt-16 grid items-center gap-16 lg:grid-cols-2">
-          {/* diagram */}
-          <Reveal className="mx-auto w-full max-w-[520px]">
-            <div className="relative mx-auto aspect-square w-[78%]">
-              <svg viewBox="0 0 400 400" className="absolute inset-0 h-full w-full" aria-hidden>
-                <circle cx="200" cy="200" r="196" fill="none" stroke="#1F1F1F" strokeWidth="1.5" />
-                <circle cx="200" cy="200" r="196" fill="none" stroke="#D4FF3A" strokeOpacity=".5" strokeWidth="1.5" strokeDasharray="4 16" className="flywheel-dash" />
-                <g className="flywheel-spin">
-                  {[0, 120, 240].map((a) => (
-                    <circle key={a} cx={200 + 196 * Math.cos((a * Math.PI) / 180)} cy={200 + 196 * Math.sin((a * Math.PI) / 180)} r="5" fill="#D4FF3A" />
-                  ))}
-                </g>
-                {/* split donut */}
-                <g transform="rotate(-90 200 200)">
-                  {SPLITS.map((s) => {
-                    const len = (s.bps / 10000) * C;
-                    const el = (
-                      <circle
-                        key={s.key}
-                        cx="200"
-                        cy="200"
-                        r={R}
-                        fill="none"
-                        stroke={s.color}
-                        strokeWidth="22"
-                        strokeDasharray={`${len - 3} ${C - len + 3}`}
-                        strokeDashoffset={-acc}
-                      />
-                    );
-                    acc += len;
-                    return el;
-                  })}
-                </g>
+      <div className="mt-12 grid border-t border-rule lg:grid-cols-12">
+        {/* diagram */}
+        <figure className="py-10 lg:col-span-7 lg:border-r lg:border-rule lg:pr-10">
+          <div className="relative pl-8 sm:pl-10">
+            {/* loop: from the split back to the callers */}
+            <div aria-hidden className="absolute bottom-[13px] left-0 top-[24px] w-5 rounded-l-[3px] border-y border-l border-ink sm:w-7">
+              <svg viewBox="0 0 8 8" className="absolute -right-[6px] -top-[4.5px] h-2 w-2 text-ink" fill="currentColor">
+                <path d="M0 0l8 4-8 4z" />
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-[10px] uppercase tracking-[0.2em] text-mute">Fee split</span>
-                <span className="num text-lg font-semibold sm:text-xl">50/30/20</span>
-              </div>
-              {NODES.map((n) => (
-                <div key={n.label} className={`absolute ${n.pos} whitespace-nowrap rounded-2xl border border-line bg-ink px-3 py-2 text-center sm:px-4`}>
-                  <div className="text-xs font-semibold sm:text-sm">{n.label}</div>
-                  <div className="num hidden text-[11px] text-mute sm:block">{n.sub}</div>
+            </div>
+
+            <div className="flex items-center">
+              <Box k="Callers" v="bet & cash out" />
+              <Arrow />
+              <Box k="Fees" v={`${FEES.BET_FEE_BPS / 100}% · parlays ${FEES.PARLAY_FEE_BPS / 100}%`} dark />
+              <span className="hidden items-center sm:flex">
+                <Arrow />
+                <span className="caps whitespace-nowrap !text-[10px] text-mute">split on-ledger ↓</span>
+              </span>
+            </div>
+
+            {/* 100% stacked bar */}
+            <div className="mt-6 flex h-14 overflow-hidden rounded-sm border border-ink" role="img" aria-label="Fee split: 50% buyback and burn, 30% jackpot and holders, 20% operations">
+              {SPLITS.map((s, i) => (
+                <div key={s.key} className={`flex items-end px-2.5 pb-2 ${s.bar} ${i > 0 ? "border-l border-ink" : ""}`} style={{ width: `${s.bps / 100}%` }}>
+                  <span className="num text-[18px] font-semibold leading-none sm:text-[22px]">{s.bps / 100}%</span>
                 </div>
               ))}
             </div>
-          </Reveal>
+            {/* scale */}
+            <div className="num relative mt-1 h-3 text-[10px] text-mute" aria-hidden>
+              <span className="absolute left-0">0</span>
+              <span className="absolute left-1/2 -translate-x-1/2">50</span>
+              <span className="absolute left-[80%] -translate-x-1/2">80</span>
+              <span className="absolute right-0">100</span>
+            </div>
 
-          {/* counters */}
-          <div>
-            <div className="mb-6 flex items-center gap-3">
-              <span className="h-2 w-2 animate-pulseDot rounded-full bg-lime" />
-              <span className="text-sm text-mute">Live counters</span>
-              {paper && <PaperBadge />}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Reveal className="rounded-3xl border border-line bg-ink p-6">
-                <p className="text-xs uppercase tracking-[0.14em] text-mute">Total burned</p>
-                <p className="num mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
-                  <CountUp value={burned} format="compact" drift={paper ? 120 : 0} />
-                </p>
-                <p className="num mt-1 text-sm text-mute">{TOKEN_SYMBOL}</p>
-              </Reveal>
-              <Reveal delay={0.06} className="rounded-3xl border border-line bg-ink p-6">
-                <p className="text-xs uppercase tracking-[0.14em] text-mute">Jackpot pool</p>
-                <p className="num mt-3 text-4xl font-semibold tracking-tight text-lime sm:text-5xl">
-                  <CountUp value={stats.jackpotPool / MICRO} format="usd" drift={paper ? 0.9 : 0} />
-                </p>
-                <p className="num mt-1 text-sm text-mute">USDC · streak winners & holders</p>
-              </Reveal>
-            </div>
-            <ul className="mt-8 flex flex-col">
-              {SPLITS.map((s) => (
-                <li key={s.key} className="flex items-center gap-4 border-t border-line py-4">
-                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: s.color }} />
-                  <span className="flex-1 text-base">{s.label}</span>
-                  <span className="hidden h-1 w-32 overflow-hidden rounded-full bg-line sm:block">
-                    <span className="block h-full rounded-full" style={{ width: `${s.bps / 100}%`, background: s.color }} />
-                  </span>
-                  <span className="num w-14 text-right text-lg font-semibold">{s.bps / 100}%</span>
-                </li>
+            {/* labels aligned to segments */}
+            <div className="mt-3 grid gap-3 sm:grid-cols-[5fr_3fr_2fr] sm:gap-0">
+              {SPLITS.map((s, i) => (
+                <div key={s.key} className={`flex gap-2 sm:block ${i > 0 ? "sm:border-l sm:border-rule sm:pl-2.5" : "sm:pr-3"}`}>
+                  <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-[1px] border border-ink sm:hidden ${s.bar}`} />
+                  <div>
+                    <p className="text-[13.5px] font-semibold leading-tight">{s.label}</p>
+                    <p className="mt-1 text-[12px] leading-snug text-mute">{s.note}</p>
+                  </div>
+                </div>
               ))}
-            </ul>
+            </div>
+
+            <figcaption className="mt-8 flex items-center gap-2 bg-paper text-[13px] text-ink-2">
+              <span className="caps !text-[10px] text-ink">Loop</span>
+              Burn shrinks supply, the jackpot pulls in callers, more volume, more fees.
+            </figcaption>
           </div>
+        </figure>
+
+        {/* live counters */}
+        <div className="border-t border-rule py-10 lg:col-span-5 lg:border-t-0 lg:pl-10">
+          <div className="flex items-center justify-between">
+            <LiveDot label="Live counters" />
+            {paper && <PaperBadge />}
+          </div>
+          <div className="mt-6 grid grid-cols-2 border-y border-rule-strong">
+            <div className="py-5 pr-4">
+              <p className="caps !text-[10px] text-mute">Total burned</p>
+              <p className="num mt-2 text-[34px] font-medium leading-none tracking-tight sm:text-[44px]">
+                <CountUp value={burned} format="compact" drift={paper ? 120 : 0} />
+              </p>
+              <p className="num mt-2 text-[12px] text-mute">{TOKEN_SYMBOL}</p>
+            </div>
+            <div className="border-l border-rule py-5 pl-4">
+              <p className="caps !text-[10px] text-mute">Jackpot pool</p>
+              <p className="num mt-2 text-[34px] font-medium leading-none tracking-tight text-signal sm:text-[44px]">
+                <CountUp value={stats.jackpotPool / MICRO} format="usd" drift={paper ? 0.9 : 0} />
+              </p>
+              <p className="num mt-2 text-[12px] text-mute">USDC</p>
+            </div>
+          </div>
+          <dl className="mt-2">
+            {ledger.map((r) => (
+              <div key={r.k} className="flex items-baseline justify-between gap-4 border-b border-rule py-2.5">
+                <dt className="text-[13.5px] text-ink-2">{r.k}</dt>
+                <dd className="num text-[13.5px] font-medium">{r.v}</dd>
+              </div>
+            ))}
+          </dl>
+          {paper && <p className="mt-3 text-[12px] text-mute">Paper demo values until the ledger API is connected. Counters drift to simulate activity.</p>}
         </div>
       </div>
     </section>

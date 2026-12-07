@@ -1,73 +1,64 @@
 import type { LeaderRow } from "@called/core";
 import { EnterAppButton } from "./EnterAppButton";
 import { usd } from "./format";
-import { PaperBadge } from "./PaperBadge";
-import { Reveal } from "./Reveal";
-import { SectionHeading } from "./SectionHeading";
+import { PaperBadge, SectionHead } from "./ui";
 
 export function Leaderboard({ rows, paper }: { rows: LeaderRow[]; paper: boolean }) {
   return (
-    <section id="leaderboard" className="mx-auto max-w-[1400px] px-5 py-24 sm:px-8 sm:py-36">
-      <SectionHeading
-        index="05"
-        eyebrow="Leaderboard"
+    <section id="leaderboard" aria-labelledby="lb-title" className="scroll-mt-16">
+      <SectionHead
+        compact
+        id="lb-title"
+        folio="05"
+        kicker="Leaderboard"
+        aside={paper ? <PaperBadge /> : undefined}
         title={
           <>
-            Top
-            <br />
-            callers.
+            Top <em className="italic">callers.</em>
           </>
         }
-        sub={
-          <span className="flex flex-col items-start gap-3">
-            Ranked by realized P&L. Private bettors appear as Anonymous. Follow any of them and copy their next call.
-            {paper && <PaperBadge label="Paper demo values" />}
-          </span>
-        }
+        deck="Ranked by realized P&L. Private bettors print as Anonymous. Follow any of them and copy their next call."
       />
-      <Reveal className="mt-14 overflow-hidden rounded-3xl border border-line">
-        <table className="w-full text-left">
-          <thead className="bg-night text-[11px] uppercase tracking-[0.14em] text-mute">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium sm:px-6">#</th>
-              <th scope="col" className="px-2 py-3 font-medium">Caller</th>
-              <th scope="col" className="hidden px-2 py-3 font-medium sm:table-cell">Win rate</th>
-              <th scope="col" className="hidden px-2 py-3 font-medium md:table-cell">Streak</th>
-              <th scope="col" className="px-4 py-3 text-right font-medium sm:px-6">P&L</th>
+      <table className="mt-8 w-full border-t border-rule-strong text-left">
+        <thead className="caps !text-[10px] text-mute">
+          <tr className="border-b border-rule">
+            <th scope="col" className="w-10 py-2 font-semibold">Rk</th>
+            <th scope="col" className="py-2 font-semibold">Caller</th>
+            <th scope="col" className="hidden py-2 font-semibold sm:table-cell">Win rate</th>
+            <th scope="col" className="hidden py-2 text-right font-semibold md:table-cell">Streak</th>
+            <th scope="col" className="py-2 text-right font-semibold">P&amp;L</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.rank} className="border-b border-rule even:bg-paper-2/60">
+              <td className={`py-3.5 font-serif text-[26px] leading-none ${r.rank === 1 ? "text-signal" : "text-ink"}`}>{r.rank}</td>
+              <td className="py-3.5 pr-3">
+                <div className="text-[14.5px] font-semibold leading-tight">{r.user ? r.user.displayName : "Anonymous"}</div>
+                <div className="num mt-0.5 text-[11.5px] text-mute">{r.user ? r.user.address : "private bettor"}</div>
+              </td>
+              <td className="hidden py-3.5 pr-4 sm:table-cell">
+                <div className="flex items-center gap-2.5">
+                  <span className="num w-12 text-[13px] font-medium">{(r.winRate * 100).toFixed(1)}%</span>
+                  <span className="block h-[5px] w-16 overflow-hidden rounded-[1px] bg-paper-3" aria-hidden>
+                    <span className="block h-full bg-yes" style={{ width: `${r.winRate * 100}%` }} />
+                  </span>
+                  <span className="num text-[11.5px] text-mute">
+                    {r.wins}/{r.bets}
+                  </span>
+                </div>
+              </td>
+              <td className="num hidden py-3.5 text-right text-[13px] text-ink-2 md:table-cell">{r.user?.streak ? `${r.user.streak}W` : "—"}</td>
+              <td className={`num py-3.5 text-right text-[15px] font-semibold ${r.pnl >= 0 ? "text-yes" : "text-ink"}`}>
+                {r.pnl >= 0 ? "+" : "−"}
+                {usd(Math.abs(r.pnl))}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.rank} className="border-t border-line transition-colors hover:bg-night">
-                <td className="num px-4 py-5 text-2xl font-semibold text-mute sm:px-6 sm:text-3xl">{String(r.rank).padStart(2, "0")}</td>
-                <td className="px-2 py-5">
-                  {r.user ? (
-                    <div>
-                      <div className="font-semibold">{r.user.displayName}</div>
-                      <div className="num text-xs text-mute">{r.user.address}</div>
-                    </div>
-                  ) : (
-                    <div>
-                      <div className="font-semibold">Anonymous</div>
-                      <div className="num text-xs text-mute">private bettor</div>
-                    </div>
-                  )}
-                </td>
-                <td className="num hidden px-2 py-5 sm:table-cell">
-                  {(r.winRate * 100).toFixed(1)}% <span className="text-mute">· {r.wins}/{r.bets}</span>
-                </td>
-                <td className="num hidden px-2 py-5 md:table-cell">{r.user?.streak ? `${r.user.streak} straight` : "—"}</td>
-                <td className={`num px-4 py-5 text-right text-lg font-semibold sm:px-6 sm:text-xl ${r.pnl >= 0 ? "text-lime" : "text-white"}`}>
-                  {r.pnl >= 0 ? "+" : "−"}
-                  {usd(Math.abs(r.pnl))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Reveal>
-      <div className="mt-6 flex justify-end">
-        <EnterAppButton variant="bare" magnetic={false} className="text-sm text-mute underline-offset-4 transition-colors hover:text-white hover:underline">
+          ))}
+        </tbody>
+      </table>
+      <div className="mt-3 flex justify-end">
+        <EnterAppButton variant="bare" className="caps text-ink transition-colors hover:text-signal">
           Full leaderboard →
         </EnterAppButton>
       </div>

@@ -1,167 +1,190 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { LIMITS } from "@called/core";
 import { useAdmin, useAdminActions, useMarkets, useMe } from "@/lib/client/hooks";
 import { usd, usdCompact, shortAddr, timeAgo, explorerTx, isRealTxHash, shortHash, pct, cents, compact } from "@/lib/format";
 import { AuthGate } from "@/components/app/auth";
-import { Button, Card, Chip, Empty, Modal, PageHeader, Skeleton, Stat, Toggle, cx } from "@/components/app/ui";
-import { I } from "@/components/app/icons";
+import { Button, Chip, Empty, Modal, PageHeader, SectionHead, SideTag, Skeleton, Stat, StatStrip, Toggle, Th, cx } from "@/components/app/ui";
 
-function H({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-3 font-display text-2xl font-bold tracking-tight">{children}</h2>;
+function Block({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  return (
+    <section>
+      <SectionHead title={title} right={right} />
+      {children}
+    </section>
+  );
 }
+const td = "px-3 py-2";
 
 function AdminInner() {
   const admin = useAdmin();
   const markets = useMarkets();
   const act = useAdminActions();
   const [killConfirm, setKillConfirm] = useState<boolean | null>(null);
+  const [mq, setMq] = useState("");
   const d = admin.data;
-  if (admin.isLoading) return <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-64" /></div>;
-  if (admin.isError || !d) return <Empty title="Couldn't load admin data" body={(admin.error as Error | null)?.message} />;
+  if (admin.isLoading) return <div className="space-y-3"><Skeleton className="h-20" /><Skeleton className="h-64" /></div>;
+  if (admin.isError || !d) return <Empty kicker="Desk offline" title="Couldn't load admin data." body={(admin.error as Error | null)?.message} />;
 
   const ratio = d.treasury.ratio;
+  const pendingCount = d.withdrawals.filter((w) => /PENDING|REVIEW|QUEUED|REQUESTED|NEEDS_APPROVAL/i.test(w.status)).length;
+  const mlist = (markets.data ?? []).filter((m) => !mq || m.question.toLowerCase().includes(mq.toLowerCase()));
+
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatStrip className="grid-cols-2 md:grid-cols-4">
         <Stat label="Total fees" value={usd(d.fees.total)} accent />
         <Stat label="User liabilities" value={usd(d.treasury.userLiabilities)} />
-        <Stat label="Company wallet" value={d.treasury.companyWalletUsdc == null ? "—" : usd(d.treasury.companyWalletUsdc)} sub={`Hedge venue ${d.treasury.hedgeVenueUsdc == null ? "—" : usd(d.treasury.hedgeVenueUsdc)}`} />
-        <Stat label="Reserve ratio" value={ratio == null ? "—" : `${ratio.toFixed(2)}×`} sub={ratio != null && ratio < 1 ? "UNDER-RESERVED" : "Assets / liabilities"} />
-      </div>
+        <Stat label="Company wallet" value={d.treasury.companyWalletUsdc == null ? "—" : usd(d.treasury.companyWalletUsdc)} sub={<>Hedge venue <span className="num">{d.treasury.hedgeVenueUsdc == null ? "—" : usd(d.treasury.hedgeVenueUsdc)}</span></>} />
+        <Stat label="Reserve ratio" value={<span className={cx(ratio != null && ratio < 1 && "text-signal")}>{ratio == null ? "—" : `${ratio.toFixed(2)}×`}</span>} sub={ratio != null && ratio < 1 ? "UNDER-RESERVED" : "Assets / liabilities"} />
+      </StatStrip>
 
-      <Card className={cx("flex flex-wrap items-center justify-between gap-4 p-5", d.killSwitch && "border-white")}>
+      <section className={cx("flex flex-wrap items-center justify-between gap-4 border px-4 py-3", d.killSwitch ? "border-signal bg-signal-soft" : "border-rule-strong bg-card")}>
         <div>
-          <p className="font-display text-xl font-bold tracking-tight">Withdrawal kill switch</p>
-          <p className="text-sm text-mute">{d.killSwitch ? "ON — all withdrawals are halted." : "Off — withdrawals process normally."}</p>
+          <p className="caps flex items-center gap-2 text-ink">{d.killSwitch && <span className="h-2 w-2 animate-pulseDot bg-signal" />}Withdrawal kill switch</p>
+          <p className={cx("mt-0.5 text-[13px]", d.killSwitch ? "font-semibold text-signal-ink" : "text-ink-2")}>{d.killSwitch ? "ON. All withdrawals are halted." : "Off. Withdrawals process normally."}</p>
         </div>
         <Toggle checked={d.killSwitch} onChange={(b) => setKillConfirm(b)} label="Withdrawal kill switch" />
-      </Card>
+      </section>
 
-      <section>
-        <H>Exposure</H>
-        <Card className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="border-b border-line text-left text-[11px] uppercase tracking-widest text-mute">
-              <tr><th className="px-4 py-2 font-medium">Market</th><th className="font-medium">YES sh</th><th className="font-medium">NO sh</th><th className="font-medium">Net</th><th className="font-medium">Hedged</th><th className="font-medium">Worst case</th><th className="font-medium">Status</th></tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {!d.exposure.length && <tr><td colSpan={7} className="px-4 py-6 text-center text-mute">No exposure yet.</td></tr>}
+      <Block title="Exposure" right={<span className="num mb-0.5 text-[11px] text-mute">cap {usdCompact(LIMITS.MAX_EXPOSURE_PER_MARKET)} / market</span>}>
+        <div className="overflow-x-auto bg-card">
+          <table className="w-full min-w-[760px] text-[13px]">
+            <thead><tr><Th className="pl-3">Market</Th><Th align="right">YES sh</Th><Th align="right">NO sh</Th><Th align="right">Net</Th><Th align="right">Hedged</Th><Th align="right">Worst case</Th><Th className="pr-3">Status</Th></tr></thead>
+            <tbody>
+              {!d.exposure.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-mute">No exposure on the book.</td></tr>}
               {d.exposure.map((e) => {
                 const near = e.worstCase > LIMITS.MAX_EXPOSURE_PER_MARKET * 0.8;
                 return (
-                  <tr key={e.marketId}>
-                    <td className="max-w-[280px] truncate px-4 py-2.5">{e.question}</td>
-                    <td className="num">{compact(e.yesShares)}</td>
-                    <td className="num">{compact(e.noShares)}</td>
-                    <td className="num">{compact(e.netShares)}</td>
-                    <td className="num">{compact(e.hedgedShares)}</td>
-                    <td className={cx("num", near && "font-semibold text-lime")}>{usd(e.worstCase)}</td>
-                    <td><Chip tone={/OK|HEDGED/i.test(e.status) ? "mute" : "outline"}>{e.status}</Chip></td>
+                  <tr key={e.marketId} className={cx("border-t border-rule", near && "bg-signal-soft/50")}>
+                    <td className={cx(td, "max-w-[300px] truncate pl-3")}>{e.question}</td>
+                    <td className={cx(td, "num text-right")}>{compact(e.yesShares)}</td>
+                    <td className={cx(td, "num text-right")}>{compact(e.noShares)}</td>
+                    <td className={cx(td, "num text-right font-semibold")}>{compact(e.netShares)}</td>
+                    <td className={cx(td, "num text-right text-ink-2")}>{compact(e.hedgedShares)}</td>
+                    <td className={cx(td, "num text-right", near && "font-semibold text-signal-ink")}>{usd(e.worstCase)}</td>
+                    <td className={cx(td, "pr-3")}><Chip tone={/OK|HEDGED|OPEN/i.test(e.status) ? "mute" : "signal"}>{e.status}</Chip></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <p className="px-4 py-2 text-xs text-mute">Cap per market: {usd(LIMITS.MAX_EXPOSURE_PER_MARKET, { decimals: 0 })} · hedge batch every {LIMITS.HEDGE_BATCH_MS / 1000}s · max slippage {LIMITS.HEDGE_MAX_SLIPPAGE_BPS / 100}%</p>
-        </Card>
-      </section>
+        </div>
+        <p className="num mt-1 text-[11px] text-mute">Hedge batch every {LIMITS.HEDGE_BATCH_MS / 1000}s · max slippage {LIMITS.HEDGE_MAX_SLIPPAGE_BPS / 100}%</p>
+      </Block>
 
-      <section>
-        <H>Hedge status</H>
-        <Card className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b border-line text-left text-[11px] uppercase tracking-widest text-mute">
-              <tr><th className="px-4 py-2 font-medium">Market</th><th className="font-medium">Side</th><th className="font-medium">Size</th><th className="font-medium">Filled</th><th className="font-medium">Avg px</th><th className="font-medium">Status</th><th className="font-medium">When</th></tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {!d.hedges.length && <tr><td colSpan={7} className="px-4 py-6 text-center text-mute">No hedges yet.</td></tr>}
+      <Block title="Hedges" right={<span className="num mb-0.5 text-[11px] text-mute">{d.hedges.length} total</span>}>
+        <div className="overflow-x-auto bg-card">
+          <table className="w-full min-w-[640px] text-[13px]">
+            <thead><tr><Th className="pl-3">Market</Th><Th>Side</Th><Th align="right">Size</Th><Th align="right">Filled</Th><Th align="right">Avg px</Th><Th>Status</Th><Th align="right" className="pr-3">When</Th></tr></thead>
+            <tbody>
+              {!d.hedges.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-mute">No hedges sent yet.</td></tr>}
               {d.hedges.slice(0, 50).map((h) => (
-                <tr key={h.id}>
-                  <td className="max-w-[240px] truncate px-4 py-2.5 text-mute">{h.marketId}</td>
-                  <td><Chip tone={h.side === "YES" ? "lime" : "outline"}>{h.side}</Chip></td>
-                  <td className="num">{compact(h.size)}</td>
-                  <td className="num">{compact(h.filledSize)}</td>
-                  <td className="num">{h.avgPrice ? cents(h.avgPrice) : "—"}</td>
-                  <td><Chip>{h.status}</Chip></td>
-                  <td className="text-xs text-mute">{timeAgo(h.createdAt)}</td>
+                <tr key={h.id} className="border-t border-rule">
+                  <td className={cx(td, "num max-w-[240px] truncate pl-3 text-[12px] text-ink-2")}>{h.marketId}</td>
+                  <td className={td}><SideTag side={h.side} /></td>
+                  <td className={cx(td, "num text-right")}>{compact(h.size)}</td>
+                  <td className={cx(td, "num text-right")}>{compact(h.filledSize)}</td>
+                  <td className={cx(td, "num text-right")}>{h.avgPrice ? cents(h.avgPrice) : "—"}</td>
+                  <td className={td}><Chip>{h.status}</Chip></td>
+                  <td className={cx(td, "num pr-3 text-right text-[11px] text-mute")}>{timeAgo(h.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </Card>
-      </section>
+        </div>
+      </Block>
 
-      <section>
-        <H>Withdrawal queue</H>
-        <Card>
-          {!d.withdrawals.length ? <p className="p-6 text-center text-sm text-mute">Queue is empty.</p> : (
-            <ul className="divide-y divide-line">
+      <Block title="Withdrawal queue" right={<span className="num mb-0.5 text-[11px] text-mute">{pendingCount} pending</span>}>
+        <div className="overflow-x-auto bg-card">
+          <table className="w-full min-w-[720px] text-[13px]">
+            <thead><tr><Th className="pl-3">Amount</Th><Th>User → To</Th><Th>Status</Th><Th>Tx</Th><Th align="right">When</Th><Th align="right" className="pr-3">Action</Th></tr></thead>
+            <tbody>
+              {!d.withdrawals.length && <tr><td colSpan={6} className="px-3 py-6 text-center text-mute">Queue is empty.</td></tr>}
               {d.withdrawals.map((w) => {
                 const pending = /PENDING|REVIEW|QUEUED|REQUESTED|NEEDS_APPROVAL/i.test(w.status);
+                const busy = (a: "approve" | "reject") => act.withdrawal.isPending && act.withdrawal.variables?.id === w.id && act.withdrawal.variables.action === a;
                 return (
-                  <li key={w.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-                    <span className="num font-semibold">{usd(w.amount)}</span>
-                    <span className="text-mute">{shortAddr(w.userAddress)} → {shortAddr(w.toAddress)}</span>
-                    <Chip tone={pending ? "outline" : "mute"}>{w.status}</Chip>
-                    {w.amount > LIMITS.WITHDRAW_ADMIN_APPROVAL_ABOVE && <Chip>Above threshold</Chip>}
-                    <span className="text-xs text-mute">{timeAgo(w.createdAt)}</span>
-                    {w.txHash && isRealTxHash(w.txHash) && <a href={explorerTx(w.txHash)} target="_blank" rel="noreferrer" className="text-xs text-lime hover:underline">{shortHash(w.txHash)}</a>}
-                    {pending && (
-                      <span className="ml-auto flex gap-2">
-                        <Button size="sm" loading={act.withdrawal.isPending && act.withdrawal.variables?.id === w.id && act.withdrawal.variables.action === "approve"} onClick={() => act.withdrawal.mutate({ id: w.id, action: "approve" })}>Approve</Button>
-                        <Button size="sm" variant="outline" loading={act.withdrawal.isPending && act.withdrawal.variables?.id === w.id && act.withdrawal.variables.action === "reject"} onClick={() => act.withdrawal.mutate({ id: w.id, action: "reject" })}>Reject</Button>
-                      </span>
-                    )}
-                  </li>
+                  <tr key={w.id} className="border-t border-rule">
+                    <td className={cx(td, "pl-3")}>
+                      <span className="num font-semibold">{usd(w.amount)}</span>
+                      {w.amount > LIMITS.WITHDRAW_ADMIN_APPROVAL_ABOVE && <span className="caps ml-2 text-[9px] text-signal-ink">Above threshold</span>}
+                    </td>
+                    <td className={cx(td, "num text-[12px] text-ink-2")}>{shortAddr(w.userAddress)} → {shortAddr(w.toAddress)}</td>
+                    <td className={td}><Chip tone={pending ? "signal" : /SENT|CONFIRMED/i.test(w.status) ? "yes" : "mute"}>{w.status.replace(/_/g, " ")}</Chip></td>
+                    <td className={td}>{w.txHash && isRealTxHash(w.txHash) ? <a href={explorerTx(w.txHash)} target="_blank" rel="noreferrer" className="num text-[12px] underline underline-offset-2">{shortHash(w.txHash)}</a> : <span className="text-mute">—</span>}</td>
+                    <td className={cx(td, "num text-right text-[11px] text-mute")}>{timeAgo(w.createdAt)}</td>
+                    <td className={cx(td, "pr-3 text-right")}>
+                      {pending && (
+                        <span className="inline-flex gap-1">
+                          <Button size="xs" loading={busy("approve")} onClick={() => act.withdrawal.mutate({ id: w.id, action: "approve" })}>Approve</Button>
+                          <Button size="xs" variant="outline" loading={busy("reject")} onClick={() => act.withdrawal.mutate({ id: w.id, action: "reject" })}>Reject</Button>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
                 );
               })}
-            </ul>
-          )}
-        </Card>
-      </section>
-
-      <section>
-        <H>Markets — pause &amp; curate</H>
-        <Card>
-          <ul className="max-h-[520px] divide-y divide-line overflow-y-auto">
-            {(markets.data ?? []).map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 truncate">{m.question}</span>
-                <span className="num text-xs text-mute">{pct(m.yesPrice)} · {usdCompact(m.volume)}</span>
-                <Chip tone={m.status === "OPEN" ? "outline" : "mute"}>{m.status}</Chip>
-                <Button size="sm" variant="ghost" onClick={() => act.setMarket.mutate({ id: m.id, curated: true })} title="Feature this market">Curate</Button>
-                {m.status === "OPEN" ? (
-                  <Button size="sm" variant="outline" onClick={() => act.setMarket.mutate({ id: m.id, status: "PAUSED" })}>Pause</Button>
-                ) : m.status === "PAUSED" ? (
-                  <Button size="sm" onClick={() => act.setMarket.mutate({ id: m.id, status: "OPEN" })}>Resume</Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </section>
-
-      <section>
-        <H>Fee &amp; treasury report</H>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card className="p-5 text-sm">
-            {[["Burn (50%)", d.fees.burn], ["Jackpot & holders (30%)", d.fees.jackpot], ["Operations (20%)", d.fees.ops]].map(([k, v]) => (
-              <div key={k as string} className="flex justify-between border-b border-line py-2 last:border-0"><span className="text-mute">{k}</span><span className="num">{usd(v as number)}</span></div>
-            ))}
-          </Card>
-          <Card className="p-5 text-sm">
-            {Object.entries(d.fees.byKind).length ? Object.entries(d.fees.byKind).map(([k, v]) => (
-              <div key={k} className="flex justify-between border-b border-line py-2 last:border-0"><span className="text-mute">{k}</span><span className="num">{usd(v)}</span></div>
-            )) : <p className="text-mute">No fees collected yet.</p>}
-          </Card>
+            </tbody>
+          </table>
         </div>
-      </section>
+      </Block>
+
+      <Block
+        title="Markets · pause & curate"
+        right={<input value={mq} onChange={(e) => setMq(e.target.value)} placeholder="Filter" aria-label="Filter markets" className="mb-1 h-7 w-40 rounded-sm border border-rule bg-card px-2 text-[12px] placeholder:text-mute focus:border-ink focus:outline-none" />}
+      >
+        <div className="max-h-[520px] overflow-auto bg-card">
+          <table className="w-full min-w-[680px] text-[13px]">
+            <thead className="sticky top-0 bg-card"><tr><Th className="pl-3">Market</Th><Th align="right">YES</Th><Th align="right">Volume</Th><Th>Status</Th><Th align="right" className="pr-3">Action</Th></tr></thead>
+            <tbody>
+              {mlist.map((m) => (
+                <tr key={m.id} className="border-t border-rule">
+                  <td className={cx(td, "max-w-[340px] truncate pl-3")}>{m.curated && <span className="caps mr-2 text-[9px] text-signal-ink">Curated</span>}{m.question}</td>
+                  <td className={cx(td, "num text-right")}>{pct(m.yesPrice)}</td>
+                  <td className={cx(td, "num text-right text-ink-2")}>{usdCompact(m.volume)}</td>
+                  <td className={td}><Chip tone={m.status === "OPEN" ? "yes" : "mute"}>{m.status}</Chip></td>
+                  <td className={cx(td, "pr-3 text-right")}>
+                    <span className="inline-flex gap-1">
+                      <Button size="xs" variant="ghost" onClick={() => act.setMarket.mutate({ id: m.id, curated: true })} title="Feature this market">Curate</Button>
+                      {m.status === "OPEN" ? (
+                        <Button size="xs" variant="outline" onClick={() => act.setMarket.mutate({ id: m.id, status: "PAUSED" })}>Pause</Button>
+                      ) : m.status === "PAUSED" ? (
+                        <Button size="xs" onClick={() => act.setMarket.mutate({ id: m.id, status: "OPEN" })}>Resume</Button>
+                      ) : null}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Block>
+
+      <Block title="Fee & treasury report">
+        <div className="grid gap-px bg-rule md:grid-cols-2">
+          <table className="w-full bg-card text-[13px]">
+            <tbody>
+              {([["Burn (50%)", d.fees.burn], ["Jackpot & holders (30%)", d.fees.jackpot], ["Operations (20%)", d.fees.ops]] as const).map(([k, v]) => (
+                <tr key={k} className="border-b border-rule"><td className="px-3 py-2 text-ink-2">{k}</td><td className="num px-3 py-2 text-right">{usd(v)}</td></tr>
+              ))}
+              <tr><td className="caps px-3 py-2 text-ink">Total</td><td className="num px-3 py-2 text-right font-semibold">{usd(d.fees.total)}</td></tr>
+            </tbody>
+          </table>
+          <table className="w-full bg-card text-[13px]">
+            <tbody>
+              {Object.entries(d.fees.byKind).length ? Object.entries(d.fees.byKind).map(([k, v]) => (
+                <tr key={k} className="border-b border-rule"><td className="px-3 py-2 text-ink-2">{k}</td><td className="num px-3 py-2 text-right">{usd(v)}</td></tr>
+              )) : <tr><td className="px-3 py-4 text-mute">No fees collected yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </Block>
 
       <Modal open={killConfirm !== null} onClose={() => setKillConfirm(null)} title={killConfirm ? "Halt all withdrawals?" : "Resume withdrawals?"}>
-        <p className="text-sm text-mute">{killConfirm ? "No withdrawal will be signed or sent until you turn this off. Requests still queue." : "Queued withdrawals will start processing again."}</p>
+        <p className="text-sm text-ink-2">{killConfirm ? "No withdrawal will be signed or sent until you turn this off. Requests still queue." : "Queued withdrawals will start processing again."}</p>
         <div className="mt-6 flex gap-2">
-          <Button className="flex-1" loading={act.killSwitch.isPending} onClick={() => act.killSwitch.mutate(!!killConfirm, { onSettled: () => setKillConfirm(null) })}>Confirm</Button>
+          <Button className="flex-1" variant={killConfirm ? "signal" : "ink"} loading={act.killSwitch.isPending} onClick={() => act.killSwitch.mutate(!!killConfirm, { onSettled: () => setKillConfirm(null) })}>Confirm</Button>
           <Button className="flex-1" variant="outline" onClick={() => setKillConfirm(null)}>Cancel</Button>
         </div>
       </Modal>
@@ -173,8 +196,8 @@ export default function AdminPage() {
   const me = useMe();
   return (
     <AuthGate title="Admins only">
-      <PageHeader title="Admin" sub="Exposure, hedges, withdrawals, markets and treasury." />
-      {me.data?.role === "ADMIN" ? <AdminInner /> : <Empty icon={<I.shield width={28} height={28} />} title="Not authorized" body="This area is restricted to admin accounts." />}
+      <PageHeader kicker="Desk" title="Admin" sub="Exposure, hedges, withdrawals, markets and treasury." />
+      {me.data?.role === "ADMIN" ? <AdminInner /> : <Empty kicker="Restricted" title="Not authorized." body="This desk is restricted to admin accounts." />}
     </AuthGate>
   );
 }

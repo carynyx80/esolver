@@ -66,8 +66,13 @@ export function EnterAppProvider({ appName, children }: { appName: string; child
       {children}
       {state.active && (
         <>
-          {/* instant black cover while the chunk streams in */}
-          {!state.reduced && <div aria-hidden className="fixed inset-0 z-[90] bg-ink" style={{ animation: "ea-cover .12s ease-out both" }} />}
+          {/* instant paper cover while the chunk streams in */}
+          {!state.reduced && (
+            <>
+              <style>{"@keyframes ea-cover{from{opacity:0}to{opacity:1}}"}</style>
+              <div aria-hidden className="fixed inset-0 z-[90] bg-paper" style={{ animation: "ea-cover .12s ease-out both" }} />
+            </>
+          )}
           <EnterApp appName={appName} reduced={state.reduced} onDone={go} />
         </>
       )}

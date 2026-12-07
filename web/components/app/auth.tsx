@@ -7,34 +7,32 @@ import { useSiweSignIn } from "@/lib/client/siwe";
 import { IS_PAPER } from "@/lib/client";
 import { useUi } from "@/lib/client/store";
 import { shortAddr } from "@/lib/format";
-import { Button, Modal, Skeleton, Empty } from "./ui";
+import { Button, Modal, Skeleton } from "./ui";
 import { I } from "./icons";
 
-/** Top-bar auth control: connect → sign in (SIWE) → signed-in pill. */
+/** Top-bar auth control: connect → sign in (SIWE) → signed-in account chip. */
 export function AuthButton() {
   const me = useMe();
   const setSignIn = useUi((s) => s.setSignIn);
-  if (me.isLoading) return <Skeleton className="h-9 w-28 rounded-full" />;
+  if (me.isLoading) return <Skeleton className="h-8 w-24" />;
   if (me.data) {
     return (
       <ConnectButton.Custom>
         {({ account, openAccountModal }) => (
           <button
             onClick={() => (account ? openAccountModal() : setSignIn(true))}
-            className="flex h-9 items-center gap-2 rounded-full border border-line bg-night pl-1 pr-3 text-sm hover:border-white/40"
+            className="flex h-8 items-center gap-2 rounded-sm border border-rule bg-card pl-1 pr-2.5 text-[13px] hover:border-ink"
             aria-label="Account"
           >
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-lime text-[11px] font-bold text-black">{me.data!.displayName.slice(0, 2).toUpperCase()}</span>
-            <span className="hidden max-w-[120px] truncate sm:inline">{me.data!.displayName || shortAddr(me.data!.address)}</span>
+            <span className="num grid h-6 w-6 place-items-center rounded-sm bg-ink text-[10px] font-bold text-paper">{me.data!.displayName.slice(0, 2).toUpperCase()}</span>
+            <span className="hidden max-w-[110px] truncate font-medium sm:inline">{me.data!.displayName || shortAddr(me.data!.address)}</span>
           </button>
         )}
       </ConnectButton.Custom>
     );
   }
   return (
-    <Button size="sm" className="h-9 px-4" onClick={() => setSignIn(true)}>
-      Sign in
-    </Button>
+    <Button size="sm" onClick={() => setSignIn(true)}>Sign in</Button>
   );
 }
 
@@ -42,7 +40,7 @@ export function SignInModal() {
   const open = useUi((s) => s.signIn);
   const setOpen = useUi((s) => s.setSignIn);
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title="Get in">
+    <Modal open={open} onClose={() => setOpen(false)} title="Get on the floor">
       <SignInPanel onDone={() => setOpen(false)} />
     </Modal>
   );
@@ -55,8 +53,8 @@ export function SignInPanel({ onDone }: { onDone?: () => void }) {
   const { guest } = useAuthActions();
   return (
     <div className="space-y-3">
-      <p className="text-sm text-mute">
-        Connect an EVM wallet on Elysium and sign a message to prove it&apos;s you. No gas, no transaction.
+      <p className="text-sm text-ink-2">
+        Connect an EVM wallet on Elysium and sign one message to prove it&apos;s you. No gas, no transaction.
       </p>
       {!isConnected ? (
         <Button className="w-full" size="lg" onClick={() => openConnectModal?.()}>
@@ -64,13 +62,13 @@ export function SignInPanel({ onDone }: { onDone?: () => void }) {
         </Button>
       ) : (
         <Button className="w-full" size="lg" loading={siwe.isPending} onClick={() => siwe.mutate(undefined, { onSuccess: () => onDone?.() })}>
-          Sign in as {shortAddr(address)}
+          Sign in as <span className="num">{shortAddr(address)}</span>
         </Button>
       )}
       {IS_PAPER && (
         <>
-          <div className="flex items-center gap-3 py-1 text-[11px] uppercase tracking-widest text-mute">
-            <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
+          <div className="caps flex items-center gap-3 py-1 text-mute">
+            <span className="h-px flex-1 bg-rule" />or<span className="h-px flex-1 bg-rule" />
           </div>
           <Button variant="outline" className="w-full" size="lg" loading={guest.isPending} onClick={() => guest.mutate(undefined, { onSuccess: () => onDone?.() })}>
             Continue as guest
@@ -88,16 +86,19 @@ export function AuthGate({ children, title = "Sign in to continue", body }: { ch
   if (me.isLoading) {
     return (
       <div className="space-y-3">
-        <Skeleton className="h-24" />
+        <Skeleton className="h-16" />
+        <Skeleton className="h-10" />
         <Skeleton className="h-48" />
       </div>
     );
   }
   if (!me.data) {
     return (
-      <div className="mx-auto max-w-md py-8">
-        <Empty icon={<I.wallet width={28} height={28} />} title={title} body={body ?? "Your bets, balance and history live behind sign-in."} />
-        <div className="mt-6 rounded-2xl border border-line bg-night p-5">
+      <div className="mx-auto max-w-md py-6">
+        <p className="caps text-mute">Members only</p>
+        <h1 className="mt-2 border-b border-rule-strong pb-3 font-serif text-5xl leading-[0.9] tracking-display">{title}</h1>
+        <p className="mt-3 text-sm text-ink-2">{body ?? "Your bets, balance and history live behind sign-in."}</p>
+        <div className="mt-6 border border-rule-strong bg-card p-5">
           <SignInPanel />
         </div>
       </div>

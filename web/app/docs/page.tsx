@@ -3,7 +3,8 @@ import { APP_NAME, ELYSIUM, FEE_SPLIT_BPS, FEES, LIMITS, MICRO, STAKING_TIERS, S
 import { EnterAppButton } from "@/components/marketing/EnterAppButton";
 import { SiteFooter } from "@/components/marketing/Footer";
 import { MarketingShell } from "@/components/marketing/MarketingShell";
-import { Nav } from "@/components/marketing/Nav";
+import { Masthead } from "@/components/marketing/Masthead";
+import { WRAP } from "@/components/marketing/ui";
 
 export const metadata: Metadata = {
   title: `Docs · ${APP_NAME}`,
@@ -25,7 +26,7 @@ const SECTIONS = [
 
 function H2({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="scroll-mt-24 border-t border-line pt-12 font-display text-4xl font-black tracking-display sm:text-5xl">
+    <h2 id={id} className="!mt-16 scroll-mt-20 border-t border-rule-strong pt-4 font-serif text-[40px] leading-none tracking-display text-ink first:!mt-0 sm:text-[52px]">
       {children}
     </h2>
   );
@@ -33,12 +34,12 @@ function H2({ id, children }: { id: string; children: React.ReactNode }) {
 
 function Table({ rows, head }: { head: string[]; rows: (string | number)[][] }) {
   return (
-    <div className="my-6 overflow-x-auto rounded-2xl border border-line">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-night text-[11px] uppercase tracking-[0.14em] text-mute">
-          <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="px-4 py-3 font-medium">
+    <div className="my-6 overflow-x-auto border-y border-rule-strong">
+      <table className="w-full text-left text-[14px]">
+        <thead className="caps !text-[10px] text-mute">
+          <tr className="border-b border-rule">
+            {head.map((h, i) => (
+              <th key={h || i} scope="col" className="px-3 py-2.5 font-semibold first:pl-0">
                 {h}
               </th>
             ))}
@@ -46,9 +47,9 @@ function Table({ rows, head }: { head: string[]; rows: (string | number)[][] }) 
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-t border-line">
+            <tr key={i} className="border-t border-rule first:border-t-0 even:bg-paper-2/60">
               {r.map((c, j) => (
-                <td key={j} className={`px-4 py-3 ${j > 0 ? "num" : ""}`}>
+                <td key={j} className={`px-3 py-2.5 align-top first:pl-0 ${j > 0 ? "num text-[13px] text-ink [overflow-wrap:anywhere]" : "text-ink"}`}>
                   {c}
                 </td>
               ))}
@@ -63,29 +64,40 @@ function Table({ rows, head }: { head: string[]; rows: (string | number)[][] }) 
 export default function DocsPage() {
   return (
     <MarketingShell appName={APP_NAME}>
-      <Nav appName={APP_NAME} onHome={false} />
-      <main className="mx-auto max-w-[1400px] px-5 pb-24 pt-32 sm:px-8 sm:pt-40">
-        <p className="num mb-5 text-xs uppercase tracking-[0.2em] text-mute">Documentation</p>
-        <h1 className="font-display text-[clamp(56px,11vw,160px)] font-black uppercase leading-[0.85] tracking-display">
-          How {APP_NAME}
-          <br />
-          works.
-        </h1>
+      <Masthead appName={APP_NAME} chainId={ELYSIUM.chainId} chainName={ELYSIUM.name} feePct={FEES.BET_FEE_BPS / 100} onHome={false} />
+      <main className={`${WRAP} pb-8`}>
+        <header className="grid gap-6 border-b border-rule pb-10 pt-12 sm:pt-16 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-8">
+            <p className="caps text-mute">
+              <span className="text-signal">Documentation</span>
+              <span className="mx-2 text-rule">/</span>
+              The reference edition
+            </p>
+            <h1 className="mt-5 font-serif text-[60px] leading-[0.9] tracking-display sm:text-[96px] lg:text-[120px]">
+              How {APP_NAME} <em className="italic">works.</em>
+            </h1>
+          </div>
+          <p className="max-w-md text-[16px] leading-relaxed text-ink-2 lg:col-span-4">
+            Fills, fees, the {TOKEN_SYMBOL} flywheel, settlement, deposits and withdrawals on {ELYSIUM.name}, paper mode and the risks. Plain answers.
+          </p>
+        </header>
 
-        <div className="mt-16 grid gap-12 lg:grid-cols-[220px_1fr] lg:gap-20">
-          <nav aria-label="Docs sections" className="lg:sticky lg:top-24 lg:self-start">
-            <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
-              {SECTIONS.map((s) => (
-                <li key={s.id}>
-                  <a href={`#${s.id}`} className="block rounded-full border border-line px-3 py-1.5 text-sm text-mute transition-colors hover:text-white lg:rounded-none lg:border-0 lg:px-0">
+        <div className="grid grid-cols-1 gap-10 pt-10 lg:grid-cols-12 lg:gap-8">
+          <nav aria-label="Docs sections" className="lg:sticky lg:top-16 lg:col-span-3 lg:self-start">
+            <p className="caps !text-[10px] text-mute">Contents</p>
+            <ol className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-rule-strong pt-3 lg:flex-col lg:gap-0 lg:pt-0">
+              {SECTIONS.map((s, i) => (
+                <li key={s.id} className="lg:border-b lg:border-rule">
+                  <a href={`#${s.id}`} className="flex items-baseline gap-3 text-[14px] text-ink-2 transition-colors hover:text-signal lg:py-2.5">
+                    <span className="num text-[11px] text-mute">{String(i + 1).padStart(2, "0")}</span>
                     {s.title}
                   </a>
                 </li>
               ))}
-            </ul>
+            </ol>
           </nav>
 
-          <article className="max-w-3xl space-y-6 text-[17px] leading-relaxed text-white/80 [&_strong]:text-white">
+          <article className="min-w-0 max-w-3xl space-y-5 text-[16.5px] leading-[1.7] text-ink-2 lg:col-span-8 lg:col-start-5 [&_strong]:font-semibold [&_strong]:text-ink">
             <H2 id="how">How it works</H2>
             <p>
               {APP_NAME} is an off-chain prediction-market betting app. You pick <strong>YES</strong> or <strong>NO</strong> on a real-world outcome and
@@ -192,8 +204,10 @@ export default function DocsPage() {
               <li>Nothing on this site is financial advice.</li>
             </ul>
 
-            <div className="mt-16 flex flex-col items-start gap-6 rounded-3xl border border-line bg-night p-8 sm:flex-row sm:items-center sm:justify-between">
-              <p className="font-display text-3xl font-black tracking-display">Ready to call it?</p>
+            <div className="!mt-16 flex flex-col items-start gap-6 rounded-sm border border-ink bg-card p-6 shadow-hard sm:flex-row sm:items-center sm:justify-between sm:p-8">
+              <p className="font-serif text-[36px] leading-none tracking-[-0.02em] text-ink">
+                Ready to <em className="italic">call it?</em>
+              </p>
               <EnterAppButton size="lg" />
             </div>
           </article>

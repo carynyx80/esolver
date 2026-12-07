@@ -20,12 +20,19 @@ export function generateMetadata({ searchParams }: { searchParams: SP }): Metada
 }
 
 export default function SharePage({ searchParams }: { searchParams: SP }) {
+  const side = searchParams.side === "NO" ? "NO" : "YES";
   return (
-    <div className="mx-auto max-w-3xl py-6">
-      <h1 className="font-display text-4xl font-extrabold tracking-tightest md:text-6xl">Called it.</h1>
+    <div className="mx-auto max-w-3xl py-2">
+      <p className="caps text-mute">Verified win · {APP_NAME}</p>
+      <h1 className="mt-2 border-b border-rule-strong pb-3 font-serif text-[56px] leading-[0.9] tracking-display md:text-[80px]">Called it.</h1>
+      {searchParams.q && (
+        <p className="mt-4 text-[15px] text-ink-2">
+          <span className={side === "YES" ? "font-semibold text-yes" : "font-semibold text-no"}>{side}</span> on “{searchParams.q}”{searchParams.m && <> at <span className="num font-semibold text-ink">{searchParams.m}×</span></>}
+        </p>
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={og(searchParams)} alt="I called it share card" width={1200} height={630} className="mt-6 aspect-[1200/630] w-full rounded-2xl border border-line" />
-      <Link href="/app" className="mt-6 inline-flex h-12 items-center rounded-full bg-lime px-6 font-semibold text-black">Make your own call</Link>
+      <img src={og(searchParams)} alt="I called it share card" width={1200} height={630} className="mt-5 aspect-[1200/630] w-full border border-rule-strong shadow-hard" />
+      <Link href="/app" className="mt-8 inline-flex h-12 items-center rounded-sm bg-signal px-6 font-semibold text-white shadow-hard transition-transform duration-150 hover:translate-x-px hover:translate-y-px hover:shadow-hard-sm">Make your own call</Link>
     </div>
   );
 }

@@ -1,17 +1,6 @@
-"use client";
-import { LazyMotion, domAnimation } from "framer-motion";
 import { EnterAppProvider } from "@/components/cinematic/EnterAppProvider";
-import { CursorGlow } from "./CursorGlow";
-import { SmoothScroll } from "./SmoothScroll";
 
+/** Marketing chrome: only the Enter App cinematic provider. No smooth-scroll, cursor or motion libraries. */
 export function MarketingShell({ appName, children }: { appName: string; children: React.ReactNode }) {
-  return (
-    <LazyMotion features={domAnimation} strict>
-      <EnterAppProvider appName={appName}>
-        <SmoothScroll />
-        <CursorGlow />
-        {children}
-      </EnterAppProvider>
-    </LazyMotion>
-  );
+  return <EnterAppProvider appName={appName}>{children}</EnterAppProvider>;
 }

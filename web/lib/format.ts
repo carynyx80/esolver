@@ -63,7 +63,7 @@ export const explorerTx = (h: string) => `${ELYSIUM.explorerUrl}/tx/${h}`;
 export const explorerAddr = (a: string) => `${ELYSIUM.explorerUrl}/address/${a}`;
 export const isRealTxHash = (h?: string | null): boolean => !!h && /^0x[0-9a-fA-F]{64}$/.test(h);
 
-/** ms remaining → "2d 4h" / "3h 12m" / "12m 05s" / "Closed" */
+/** ms remaining → "2d 4h" / "3h 12m" / "04:12" (under an hour) / "Closed" */
 export function countdown(closesAt: string | number, now = Date.now()): string {
   const t = typeof closesAt === "number" ? closesAt : Date.parse(closesAt);
   let ms = t - now;
@@ -75,7 +75,19 @@ export function countdown(closesAt: string | number, now = Date.now()): string {
   const s = Math.floor(ms / 1000);
   if (d > 0) return `${d}d ${h}h`;
   if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
-  return `${m}m ${String(s).padStart(2, "0")}s`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+/** ms until close (negative once closed) */
+export function msLeft(closesAt: string | number, now = Date.now()): number {
+  const t = typeof closesAt === "number" ? closesAt : Date.parse(closesAt);
+  return t - now;
+}
+
+/** signed price delta in cents → "▲1.2" / "▼0.4" / "—" */
+export function delta(d: number): string {
+  if (!Number.isFinite(d) || Math.abs(d) < 0.0005) return "—";
+  return `${d > 0 ? "▲" : "▼"}${Math.abs(d * 100).toFixed(1)}`;
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {

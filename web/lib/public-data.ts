@@ -15,6 +15,8 @@ export const COMPANY_WALLET = process.env.NEXT_PUBLIC_COMPANY_WALLET || "0x0B6a2
 export interface PublicData {
   markets: Market[];
   marketsSource: "api" | "hyperliquid" | "paper" | "sample";
+  /** count of open markets at the source (before curation) */
+  marketsTotal: number;
   stats: Stats;
   statsPaper: boolean;
   leaderboard: LeaderRow[];
@@ -108,17 +110,19 @@ function curate(ms: Market[], n = 18): Market[] {
   return out.length >= 4 ? out : open.slice(0, n);
 }
 
-export async function getMarkets(): Promise<{ markets: Market[]; source: PublicData["marketsSource"] }> {
+const openCount = (ms: Market[]) => ms.filter((m) => m.status === "OPEN" && Date.parse(m.closesAt) > Date.now()).length;
+
+export async function getMarkets(): Promise<{ markets: Market[]; source: PublicData["marketsSource"]; total: number }> {
   if (API_URL) {
     const m = await apiGet<Market[] | { markets: Market[] }>("/v1/markets");
     const arr = Array.isArray(m) ? m : m?.markets;
-    if (arr?.length) return { markets: curate(arr), source: "api" };
+    if (arr?.length) return { markets: curate(arr), source: "api", total: openCount(arr) };
   }
   const hl = await fromSource(new HyperliquidSource({ fetchImpl: cachedFetch, maxMarkets: 1000 }));
-  if (hl?.length) return { markets: curate(hl), source: "hyperliquid" };
+  if (hl?.length) return { markets: curate(hl), source: "hyperliquid", total: openCount(hl) };
   const paper = await fromSource(new PaperSource());
-  if (paper?.length) return { markets: curate(paper), source: "paper" };
-  return { markets: SAMPLE, source: "sample" };
+  if (paper?.length) return { markets: curate(paper), source: "paper", total: openCount(paper) };
+  return { markets: SAMPLE, source: "sample", total: SAMPLE.length };
 }
 
 /* ------------------------------------------------------------------ stats & leaderboard */
@@ -154,6 +158,7 @@ export async function getPublicData(): Promise<PublicData> {
   return {
     markets: mk.markets,
     marketsSource: mk.source,
+    marketsTotal: mk.total,
     stats: stats ?? PAPER_STATS,
     statsPaper: !stats || !!stats.paper,
     leaderboard: lb?.length ? lb.slice(0, 5) : PAPER_LEADERS,

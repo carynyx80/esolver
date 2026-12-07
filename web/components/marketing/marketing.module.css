@@ -1,0 +1,22 @@
+/* Small additive utilities for the marketing pages (tokens live in tailwind.config.ts). */
+
+/* content fades up 8px once */
+.rise { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.rise2 { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.08s both; }
+.rise3 { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.16s both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ticker tape: pause on hover/focus */
+.tape:hover .track, .tape:focus-within .track { animation-play-state: paused; }
+
+/* hide scrollbars on horizontally scrolling rails (nav, tabs) */
+.rail { scrollbar-width: none; -ms-overflow-style: none; }
+.rail::-webkit-scrollbar { display: none; }
+
+/* accordion marker */
+.faq summary::-webkit-details-marker { display: none; }
+.faq[open] .plus { transform: rotate(45deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .rise2, .rise3 { animation: none; }
+}

@@ -4,32 +4,44 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { APP_NAME, STREAK } from "@called/core";
-import { useLiveEngine, useMe, useNotifications, useMarkRead } from "@/lib/client/hooks";
+import { useLiveEngine, useMe, useNotifications, useMarkRead, useMarkets } from "@/lib/client/hooks";
+import { useRecordPrices } from "@/lib/client/tape";
 import { IS_PAPER } from "@/lib/client";
-import { useSlip, useToasts, useUi } from "@/lib/client/store";
+import { useToasts, useUi } from "@/lib/client/store";
 import { usd, timeAgo } from "@/lib/format";
 import { AuthButton, SignInModal } from "./auth";
+import { BetSlip, SlipSheet } from "./slip";
+import { Ticker } from "./market";
 import { I } from "./icons";
-import { cx, Chip, LiveDot } from "./ui";
+import { cx, LiveDot } from "./ui";
 
-type NavItem = { href: string; label: string; icon: (p: React.SVGProps<SVGSVGElement>) => JSX.Element; admin?: boolean; external?: boolean };
-const NAV: NavItem[] = [
-  { href: "/app", label: "Markets", icon: I.markets },
-  { href: "/app/swipe", label: "Swipe", icon: I.swipe },
-  { href: "/app/bets", label: "My Bets", icon: I.bets },
-  { href: "/app/parlays", label: "Parlays", icon: I.parlay },
-  { href: "/app/leaderboard", label: "Leaderboard", icon: I.trophy },
-  { href: "/app/jackpot", label: "Jackpot", icon: I.jackpot },
-  { href: "/app/wallet", label: "Wallet", icon: I.wallet },
-  { href: "/app/token", label: "Token", icon: I.token },
-  { href: "/docs", label: "Docs", icon: I.docs, external: true },
-  { href: "/app/settings", label: "Settings", icon: I.settings },
-  { href: "/app/admin", label: "Admin", icon: I.shield, admin: true },
+type Icon = (p: React.SVGProps<SVGSVGElement>) => JSX.Element;
+type NavItem = { href: string; label: string; icon: Icon; admin?: boolean; external?: boolean };
+const NAV: { section: string; items: NavItem[] }[] = [
+  { section: "Trade", items: [
+    { href: "/app", label: "Markets", icon: I.markets },
+    { href: "/app/swipe", label: "Swipe", icon: I.swipe },
+    { href: "/app/parlays", label: "Parlays", icon: I.parlay },
+  ] },
+  { section: "Portfolio", items: [
+    { href: "/app/bets", label: "My Bets", icon: I.bets },
+    { href: "/app/wallet", label: "Wallet", icon: I.wallet },
+  ] },
+  { section: "Floor", items: [
+    { href: "/app/leaderboard", label: "Leaderboard", icon: I.trophy },
+    { href: "/app/jackpot", label: "Jackpot", icon: I.jackpot },
+    { href: "/app/token", label: "Token", icon: I.token },
+  ] },
+  { section: "Desk", items: [
+    { href: "/docs", label: "Docs", icon: I.docs, external: true },
+    { href: "/app/settings", label: "Settings", icon: I.settings },
+    { href: "/app/admin", label: "Admin", icon: I.shield, admin: true },
+  ] },
 ];
-const TABS = [
+const TABS: { href: string; label: string; icon: Icon }[] = [
   { href: "/app", label: "Markets", icon: I.markets },
   { href: "/app/swipe", label: "Swipe", icon: I.swipe },
-  { href: "/app/bets", label: "My Bets", icon: I.bets },
+  { href: "/app/bets", label: "Bets", icon: I.bets },
   { href: "/app/wallet", label: "Wallet", icon: I.wallet },
 ];
 
@@ -38,105 +50,128 @@ function isActive(path: string, href: string) {
   return path === href || path.startsWith(href + "/");
 }
 
+/** Shimmer, perforation and fade-up utilities local to the app (tokens stay in tailwind/globals). */
+function AppStyles() {
+  return (
+    <style>{`
+      @keyframes skel { 0% { background-position: 100% 0 } 100% { background-position: -100% 0 } }
+      .skel { background: linear-gradient(90deg, #EBE7DC 0%, #E1DCCD 45%, #EBE7DC 90%); background-size: 200% 100%; animation: skel 1.3s ease-in-out infinite; }
+      @keyframes fadeUp8 { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+      .fade-up { animation: fadeUp8 200ms ease-out both; }
+      .perf-x { height: 10px; background-image: radial-gradient(circle at 7px 5px, #F4F1E9 3.5px, transparent 4px); background-size: 14px 10px; background-repeat: repeat-x; }
+      @media (prefers-reduced-motion: reduce) { .skel { animation: none } .fade-up { animation: none } }
+    `}</style>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   useLiveEngine();
+  const markets = useMarkets();
+  useRecordPrices(markets.data);
   const path = usePathname();
   const fullBleed = path.startsWith("/app/swipe");
   return (
-    <div className="min-h-[100dvh] bg-ink text-white">
-      <Sidebar />
-      <div className="md:pl-60">
-        <TopBar />
-        <main className={cx(fullBleed ? "" : "mx-auto max-w-[1200px] px-4 pb-28 pt-4 md:px-8 md:pb-16 md:pt-8")}>
-          <motion.div key={path} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: "easeOut" }}>
+    <div className="min-h-[100dvh] bg-paper text-ink">
+      <AppStyles />
+      <TopBar />
+      <div className="md:grid md:grid-cols-[208px_minmax(0,1fr)] xl:grid-cols-[208px_minmax(0,1fr)_352px]">
+        <aside className="sticky top-[52px] hidden h-[calc(100dvh-52px)] flex-col overflow-y-auto border-r border-rule md:flex" aria-label="Sidebar">
+          <NavList />
+          <SideFoot />
+        </aside>
+        <main className="min-w-0">
+          {!fullBleed && <Ticker />}
+          <div key={path} className={cx("fade-up", fullBleed ? "" : "mx-auto max-w-[1180px] px-4 pb-36 pt-5 md:px-6 md:pb-16 md:pt-6 xl:px-8")}>
             {children}
-          </motion.div>
+          </div>
         </main>
+        <aside className="sticky top-[52px] hidden h-[calc(100dvh-52px)] border-l border-rule-strong xl:block" aria-label="Docked bet slip">
+          <BetSlip variant="dock" />
+        </aside>
       </div>
       <BottomTabs />
       <Drawer />
+      <SlipSheet />
       <SignInModal />
       <Toaster />
-      <SlipFab />
     </div>
   );
 }
 
-function Logo() {
+/* ------------------------------------------------------------------ */
+/* Top bar                                                             */
+/* ------------------------------------------------------------------ */
+function Wordmark() {
   return (
-    <Link href="/" className="flex items-center gap-2 font-display text-xl font-black tracking-tightest">
-      <span className="grid h-7 w-7 place-items-center rounded-md bg-lime text-sm text-black">C</span>
-      {APP_NAME}
+    <Link href="/" className="flex items-baseline gap-1 font-serif text-[26px] leading-none tracking-display text-ink" aria-label={`${APP_NAME} home`}>
+      {APP_NAME}<span className="text-signal">.</span>
     </Link>
   );
 }
 
-function StreakAndBalance({ compact }: { compact?: boolean }) {
-  const me = useMe();
-  if (!me.data) return null;
-  const streak = Math.min(me.data.streak, STREAK.LENGTH);
+function TopBar() {
+  const setDrawer = useUi((s) => s.setDrawer);
   return (
-    <Link href="/app/wallet" className={cx("block rounded-2xl border border-line bg-night p-3 hover:border-white/30", compact && "p-2.5")}>
-      <div className="flex items-center justify-between text-xs text-mute">
-        <span>Balance</span>
-        <span className="num" aria-label={`Streak ${streak} of ${STREAK.LENGTH}`}>🔥 {streak}/{STREAK.LENGTH}</span>
+    <header className="sticky top-0 z-40 h-[52px] border-b border-rule-strong bg-paper">
+      <div className="flex h-full items-center gap-3 px-3 md:px-4">
+        <button className="grid h-8 w-8 place-items-center text-ink md:hidden" aria-label="Open menu" onClick={() => setDrawer(true)}>
+          <I.more />
+        </button>
+        <div className="md:w-[184px]"><Wordmark /></div>
+        <Suspense fallback={<div className="hidden flex-1 md:block" />}>
+          <SearchBox />
+        </Suspense>
+        <div className="ml-auto flex items-center gap-2 md:gap-3">
+          <PaperChip />
+          <Balance />
+          <Streak />
+          <Bell />
+          <AuthButton />
+        </div>
       </div>
-      <p className="num mt-1 text-lg font-semibold">{usd(me.data.balances.available)}</p>
-      <div className="mt-2 flex gap-1" aria-hidden>
-        {Array.from({ length: STREAK.LENGTH }).map((_, i) => (
-          <span key={i} className={cx("h-1 flex-1 rounded-full", i < streak ? "bg-lime" : "bg-white/10")} />
-        ))}
-      </div>
-    </Link>
+    </header>
   );
 }
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
-  const path = usePathname();
-  const me = useMe();
-  const notes = useNotifications(!!me.data);
-  const unread = notes.data?.filter((n) => n.kind === "COPY_BET" && !n.read).length ?? 0;
-  return (
-    <nav className="space-y-0.5" aria-label="App">
-      {NAV.filter((n) => !n.admin || me.data?.role === "ADMIN").map((n) => {
-        const active = isActive(path, n.href);
-        return (
-          <Link
-            key={n.href}
-            href={n.href}
-            onClick={onNavigate}
-            className={cx(
-              "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-              active ? "bg-white text-black" : "text-white/70 hover:bg-white/5 hover:text-white",
-            )}
-          >
-            <n.icon width={18} height={18} />
-            {n.label}
-            {n.href === "/app/leaderboard" && unread > 0 && <span className={cx("num ml-auto grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold", active ? "bg-black text-lime" : "bg-lime text-black")} aria-label={`${unread} new copy bets`}>{unread}</span>}
-            {n.external && <I.external width={12} height={12} className="ml-auto opacity-40" />}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
-function Sidebar() {
-  return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-ink px-3 py-5 md:flex">
-      <div className="px-2"><Logo /></div>
-      <div className="mt-8 flex-1 overflow-y-auto"><NavLinks /></div>
-      <StreakAndBalance />
-    </aside>
-  );
-}
-
-function PaperPill() {
+function PaperChip() {
   if (!IS_PAPER) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-lime/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-lime" title="Paper mode: simulated funds, real market prices">
+    <span className="caps hidden items-center gap-1.5 rounded-full border border-signal px-2 py-[3px] text-[10px] text-signal-ink sm:inline-flex" title="Paper mode: simulated funds, real market prices">
       <LiveDot /> Paper mode
     </span>
+  );
+}
+
+function Balance() {
+  const me = useMe();
+  if (!me.data) return null;
+  return (
+    <Link href="/app/wallet" className="flex flex-col items-end leading-none hover:opacity-80" aria-label={`Balance ${usd(me.data.balances.available)}`}>
+      <span className="caps hidden text-[9px] text-mute md:block">Balance</span>
+      <span className="num text-[14px] font-semibold md:mt-0.5">{usd(me.data.balances.available)}</span>
+    </Link>
+  );
+}
+
+function StreakBoxes({ n, size = "sm" }: { n: number; size?: "sm" | "md" }) {
+  return (
+    <span className="inline-flex gap-[3px]" aria-hidden>
+      {Array.from({ length: STREAK.LENGTH }).map((_, i) => (
+        <span key={i} className={cx(size === "sm" ? "h-3 w-2" : "h-4 w-full", "border", i < n ? "border-signal bg-signal" : "border-rule-strong bg-transparent")} />
+      ))}
+    </span>
+  );
+}
+
+function Streak() {
+  const me = useMe();
+  if (!me.data) return null;
+  const n = Math.min(me.data.streak, STREAK.LENGTH);
+  return (
+    <Link href="/app/jackpot" className="hidden items-center gap-2 border-l border-rule pl-3 lg:flex" aria-label={`Streak ${n} of ${STREAK.LENGTH}`} title="Jackpot streak">
+      <StreakBoxes n={n} />
+      <span className="num text-[12px] text-ink-2">{n}/{STREAK.LENGTH}</span>
+    </Link>
   );
 }
 
@@ -144,24 +179,32 @@ function SearchBox() {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
+  const ref = useRef<HTMLInputElement>(null);
   useEffect(() => setQ(params.get("q") ?? ""), [params]);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === "/" && t.tagName !== "INPUT" && t.tagName !== "TEXTAREA") { e.preventDefault(); ref.current?.focus(); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
   return (
     <form
       role="search"
-      className="relative hidden flex-1 md:block md:max-w-sm"
-      onSubmit={(e) => {
-        e.preventDefault();
-        router.push(q ? `/app?q=${encodeURIComponent(q)}` : "/app");
-      }}
+      className="relative hidden flex-1 md:block md:max-w-md"
+      onSubmit={(e) => { e.preventDefault(); router.push(q ? `/app?q=${encodeURIComponent(q)}` : "/app"); }}
     >
-      <I.search width={16} height={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
+      <I.search width={15} height={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-mute" />
       <input
+        ref={ref}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search markets"
         aria-label="Search markets"
-        className="h-9 w-full rounded-full border border-line bg-night pl-9 pr-3 text-sm placeholder:text-mute focus:border-white/40 focus:outline-none"
+        className="h-8 w-full rounded-sm border border-rule bg-card pl-8 pr-8 text-[13px] placeholder:text-mute focus:border-ink focus:outline-none"
       />
+      <kbd className="num pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-sm border border-rule px-1 text-[10px] text-mute">/</kbd>
     </form>
   );
 }
@@ -184,34 +227,35 @@ function Bell() {
     <div className="relative" ref={ref}>
       <button
         onClick={() => { setOpen(!open); if (!open && unread) read.mutate(); }}
-        className="relative grid h-9 w-9 place-items-center rounded-full border border-line bg-night hover:border-white/40"
+        className="relative grid h-8 w-8 place-items-center rounded-sm text-ink hover:bg-paper-2"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
+        aria-expanded={open}
       >
-        <I.bell width={16} height={16} />
-        {unread > 0 && <span className="num absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-lime px-1 text-[10px] font-bold text-black">{unread}</span>}
+        <I.bell width={17} height={17} />
+        {unread > 0 && <span className="num absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-sm bg-signal px-1 text-[9px] font-bold text-white">{unread}</span>}
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-            className="absolute right-0 top-11 z-40 w-[min(340px,calc(100vw-2rem))] rounded-2xl border border-line bg-night p-2 shadow-2xl"
+            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}
+            className="fixed inset-x-3 top-[56px] z-50 border border-rule-strong bg-card shadow-hard-sm md:absolute md:inset-x-auto md:right-0 md:top-10 md:w-[340px]"
           >
-            <p className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-widest text-mute">Notifications</p>
+            <p className="caps border-b border-rule-strong px-3 py-2 text-ink">Wire</p>
             <div className="max-h-80 overflow-y-auto">
-              {!notes.data?.length && <p className="px-2 py-6 text-center text-sm text-mute">Nothing yet. Follow a caller to get copy alerts.</p>}
+              {!notes.data?.length && <p className="px-3 py-8 text-center text-[13px] text-mute">Quiet on the wire. Follow a caller to get copy alerts.</p>}
               {notes.data?.slice(0, 20).map((n) => (
                 <Link
                   key={n.id}
                   href={n.kind === "COPY_BET" ? "/app/leaderboard#copy" : n.kind === "WITHDRAWAL" ? "/app/wallet" : n.kind === "STREAK" ? "/app/jackpot" : "/app/bets?tab=settled"}
                   onClick={() => setOpen(false)}
-                  className="block rounded-xl px-2 py-2 hover:bg-white/5"
+                  className="block border-b border-rule px-3 py-2.5 last:border-0 hover:bg-paper-2/60"
                 >
                   <div className="flex items-center gap-2">
-                    <Chip tone={n.kind === "WIN" ? "lime" : "mute"}>{n.kind.replace("_", " ")}</Chip>
-                    <span className="text-[11px] text-mute">{timeAgo(n.createdAt)}</span>
-                    {!n.read && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-lime" />}
+                    <span className={cx("caps text-[10px]", n.kind === "WIN" || n.kind === "STREAK" ? "text-yes" : "text-mute")}>{n.kind.replace("_", " ")}</span>
+                    <span className="num text-[11px] text-mute">{timeAgo(n.createdAt)}</span>
+                    {!n.read && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-signal" />}
                   </div>
-                  <p className="mt-1 line-clamp-2 text-sm text-white/90">{describeNote(n.payload)}</p>
+                  <p className="mt-0.5 line-clamp-2 text-[13px] text-ink">{describeNote(n.payload)}</p>
                 </Link>
               ))}
             </div>
@@ -229,45 +273,103 @@ function describeNote(p: Record<string, unknown>): string {
   return parts.length ? parts.map(String).join(" · ") : "Update";
 }
 
-function TopBar() {
-  const setDrawer = useUi((s) => s.setDrawer);
+/* ------------------------------------------------------------------ */
+/* Left nav                                                            */
+/* ------------------------------------------------------------------ */
+function NavList({ onNavigate }: { onNavigate?: () => void }) {
+  const path = usePathname();
+  const me = useMe();
+  const notes = useNotifications(!!me.data);
+  const unread = notes.data?.filter((n) => n.kind === "COPY_BET" && !n.read).length ?? 0;
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-ink/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-4 md:h-16 md:px-8">
-        <div className="md:hidden"><Logo /></div>
-        <Suspense fallback={<div className="hidden flex-1 md:block" />}>
-          <SearchBox />
-        </Suspense>
-        <div className="ml-auto flex items-center gap-2">
-          <PaperPill />
-          <Bell />
-          <AuthButton />
-          <button className="grid h-9 w-9 place-items-center rounded-full border border-line md:hidden" aria-label="Open menu" onClick={() => setDrawer(true)}>
-            <I.more width={16} height={16} />
-          </button>
-        </div>
-      </div>
-    </header>
+    <nav className="flex-1 py-3" aria-label="App">
+      {NAV.map((g) => {
+        const items = g.items.filter((n) => !n.admin || me.data?.role === "ADMIN");
+        if (!items.length) return null;
+        return (
+          <div key={g.section} className="mb-3">
+            <p className="caps px-4 pb-1 pt-2 text-[10px] text-mute">{g.section}</p>
+            <ul>
+              {items.map((n) => {
+                const active = isActive(path, n.href);
+                return (
+                  <li key={n.href}>
+                    <Link
+                      href={n.href}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={cx(
+                        "relative flex h-9 items-center gap-2.5 border-b border-rule/70 px-4 text-[13.5px] transition-colors duration-150",
+                        active ? "bg-card font-semibold text-ink" : "text-ink-2 hover:bg-paper-2 hover:text-ink",
+                      )}
+                    >
+                      {active && <span className="absolute inset-y-0 left-0 w-[3px] bg-signal" aria-hidden />}
+                      <n.icon width={16} height={16} className={active ? "text-ink" : "text-mute"} />
+                      {n.label}
+                      {n.href === "/app/leaderboard" && unread > 0 && <span className="num ml-auto grid h-4 min-w-4 place-items-center rounded-sm bg-signal px-1 text-[10px] font-bold text-white" aria-label={`${unread} new copy bets`}>{unread}</span>}
+                      {n.external && <I.external width={11} height={11} className="ml-auto text-mute" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
   );
 }
 
+function SideFoot() {
+  const me = useMe();
+  if (!me.data) {
+    return <p className="border-t border-rule px-4 py-3 text-[12px] text-mute">Sign in to keep a ledger of your calls.</p>;
+  }
+  const n = Math.min(me.data.streak, STREAK.LENGTH);
+  const b = me.data.balances;
+  return (
+    <Link href="/app/wallet" className="block border-t border-rule-strong px-4 py-3 hover:bg-paper-2/60">
+      <div className="flex items-baseline justify-between">
+        <span className="caps text-[10px] text-mute">Available</span>
+        <span className="num text-[15px] font-semibold">{usd(b.available)}</span>
+      </div>
+      <div className="mt-1 flex items-baseline justify-between text-[12px] text-ink-2">
+        <span>In play</span><span className="num">{usd(b.locked)}</span>
+      </div>
+      <div className="mt-3 flex items-center justify-between">
+        <span className="caps text-[10px] text-mute">Streak</span>
+        <span className="num text-[11px] text-ink-2">{n}/{STREAK.LENGTH}</span>
+      </div>
+      <div className="mt-1.5 grid grid-cols-5 gap-[3px]">
+        {Array.from({ length: STREAK.LENGTH }).map((_, i) => (
+          <span key={i} className={cx("h-2.5 border", i < n ? "border-signal bg-signal" : "border-rule-strong")} />
+        ))}
+      </div>
+    </Link>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Mobile                                                              */
+/* ------------------------------------------------------------------ */
 function BottomTabs() {
   const path = usePathname();
   const setDrawer = useUi((s) => s.setDrawer);
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" aria-label="Tabs">
-      <div className="grid grid-cols-5">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-rule-strong bg-paper pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Tabs">
+      <div className="grid h-[56px] grid-cols-5">
         {TABS.map((t) => {
           const active = isActive(path, t.href);
           return (
-            <Link key={t.href} href={t.href} className={cx("flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium", active ? "text-lime" : "text-white/60")}>
-              <t.icon width={20} height={20} />
+            <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={cx("relative flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium", active ? "text-ink" : "text-mute")}>
+              {active && <span className="absolute inset-x-4 top-0 h-[2px] bg-signal" aria-hidden />}
+              <t.icon width={19} height={19} />
               {t.label}
             </Link>
           );
         })}
-        <button onClick={() => setDrawer(true)} className="flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium text-white/60" aria-label="More">
-          <I.more width={20} height={20} />
+        <button onClick={() => setDrawer(true)} className="flex flex-col items-center justify-center gap-1 text-[10.5px] font-medium text-mute" aria-label="More">
+          <I.more width={19} height={19} />
           More
         </button>
       </div>
@@ -283,18 +385,19 @@ function Drawer() {
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-40 bg-black/70 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)}>
+        <motion.div className="fixed inset-0 z-50 bg-ink/40 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} onClick={() => setOpen(false)}>
           <motion.aside
-            className="absolute inset-y-0 right-0 flex w-[82%] max-w-xs flex-col border-l border-line bg-ink p-4"
-            initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={{ type: "spring", stiffness: 400, damping: 40 }}
+            className="absolute inset-y-0 left-0 flex w-[80%] max-w-[300px] flex-col border-r border-rule-strong bg-paper"
+            initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }} transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-6 flex items-center justify-between">
-              <Logo />
-              <button onClick={() => setOpen(false)} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-full border border-line"><I.close width={16} height={16} /></button>
+            <div className="flex h-[52px] items-center justify-between border-b border-rule-strong px-4">
+              <Wordmark />
+              <button onClick={() => setOpen(false)} aria-label="Close menu" className="grid h-8 w-8 place-items-center"><I.close width={16} height={16} /></button>
             </div>
-            <div className="flex-1 overflow-y-auto"><NavLinks onNavigate={() => setOpen(false)} /></div>
-            <StreakAndBalance compact />
+            {IS_PAPER && <p className="caps flex items-center gap-1.5 border-b border-rule px-4 py-2 text-[10px] text-signal-ink"><LiveDot /> Paper mode · play money</p>}
+            <div className="flex-1 overflow-y-auto"><NavList onNavigate={() => setOpen(false)} /></div>
+            <SideFoot />
           </motion.aside>
         </motion.div>
       )}
@@ -302,46 +405,34 @@ function Drawer() {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Toasts: ink slips                                                    */
+/* ------------------------------------------------------------------ */
 function Toaster() {
   const toasts = useToasts((s) => s.toasts);
   const dismiss = useToasts((s) => s.dismiss);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[70] flex flex-col items-center gap-2 px-4 md:bottom-6 md:right-6 md:left-auto md:items-end" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 top-[60px] z-[70] flex flex-col items-center gap-2 px-3 md:inset-x-auto md:bottom-6 md:right-6 md:top-auto md:items-end xl:right-[376px]" aria-live="polite">
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <motion.button
             key={t.id}
             layout
-            initial={{ opacity: 0, y: 20, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}
+            initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 12 }} transition={{ duration: 0.18, ease: "easeOut" }}
             onClick={() => dismiss(t.id)}
-            className={cx(
-              "pointer-events-auto w-full max-w-sm rounded-2xl border px-4 py-3 text-left shadow-2xl",
-              t.kind === "win" ? "border-lime bg-lime text-black" : t.kind === "error" ? "border-white/40 bg-night" : "border-line bg-night",
-            )}
+            className="pointer-events-auto flex w-full max-w-[360px] overflow-hidden rounded-sm bg-ink text-left text-paper shadow-hard-sm"
           >
-            <p className="flex items-center gap-2 text-sm font-semibold">
-              {t.kind === "success" && <I.check width={16} height={16} className="text-lime" />}
-              {t.kind === "error" && <I.close width={16} height={16} />}
-              {t.title}
-            </p>
-            {t.body && <p className={cx("mt-0.5 text-xs", t.kind === "win" ? "text-black/70" : "text-mute")}>{t.body}</p>}
+            <span className={cx("w-1 shrink-0", t.kind === "win" || t.kind === "success" ? "bg-yes" : t.kind === "error" ? "bg-signal" : "bg-paper/40")} aria-hidden />
+            <span className="min-w-0 flex-1 px-3 py-2.5">
+              <span className={cx("caps block text-[10px]", t.kind === "error" ? "text-signal" : t.kind === "win" ? "text-yes-soft" : "text-paper/50")}>
+                {t.kind === "win" ? "Called it" : t.kind === "error" ? "Not filled" : t.kind === "success" ? "Confirmed" : "Wire"}
+              </span>
+              <span className={cx("mt-0.5 block font-semibold", t.kind === "win" ? "font-serif text-xl font-normal leading-tight" : "text-[13.5px]")}>{t.title}</span>
+              {t.body && <span className="mt-0.5 block text-[12px] text-paper/70">{t.body}</span>}
+            </span>
           </motion.button>
         ))}
       </AnimatePresence>
     </div>
-  );
-}
-
-function SlipFab() {
-  const legs = useSlip((s) => s.legs);
-  const path = usePathname();
-  if (!legs.length || path.startsWith("/app/parlays") || path.startsWith("/app/swipe")) return null;
-  return (
-    <Link
-      href="/app/parlays"
-      className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-lime px-4 py-3 text-sm font-bold text-black shadow-[0_0_40px_rgba(212,255,58,.35)] md:bottom-8 md:right-8"
-    >
-      <I.parlay width={16} height={16} /> Parlay slip <span className="num rounded-full bg-black px-1.5 text-xs text-lime">{legs.length}</span>
-    </Link>
   );
 }

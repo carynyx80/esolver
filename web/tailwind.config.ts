@@ -1,7 +1,6 @@
 import type { Config } from "tailwindcss";
 /**
  * "Trading Floor" design system — see docs/DESIGN.md.
- * Legacy tokens (night/surface/line/lime) are kept ONLY so old code compiles during migration; do not use them.
  */
 export default {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
@@ -16,8 +15,6 @@ export default {
         signal: { DEFAULT: "#FF4D00", soft: "#FFE3D6", ink: "#B83700" },
         yes: { DEFAULT: "#0B7A4B", soft: "#DCEFE4", ink: "#075C38" },
         no: { DEFAULT: "#2340C8", soft: "#DFE4FA", ink: "#18308F" },
-        // legacy (migration only)
-        night: "#0A0A0A", surface: "#111111", line: "#1F1F1F", lime: "#D4FF3A",
       },
       fontFamily: {
         serif: ["var(--font-serif)", "Georgia", "serif"],

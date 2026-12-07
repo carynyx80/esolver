@@ -1,123 +1,106 @@
-import { FEES, LIMITS, STREAK, MICRO } from "@called/core";
-import { Reveal } from "./Reveal";
-import { SectionHeading } from "./SectionHeading";
+import { FEES, LIMITS, MICRO, STREAK } from "@called/core";
+import { SectionHead, WRAP } from "./ui";
 
-const FEATURES: { title: string; body: string; visual: React.ReactNode; wide?: boolean; full?: boolean }[] = [
+const FEATURES: { title: string; body: string; spec: string; glyph: React.ReactNode }[] = [
   {
     title: "Instant Fills",
-    body: "No order book to fight. You get the quoted price, filled on tap. We hedge net exposure on Hyperliquid in the background.",
-    wide: true,
-    visual: (
-      <div className="flex items-end gap-3">
-        <span className="num text-6xl font-semibold tracking-tight sm:text-7xl">&lt;1s</span>
-        <span className="mb-3 h-1 flex-1 overflow-hidden rounded-full bg-line">
-          <span className="feat-fill block h-full w-full origin-left rounded-full bg-lime" />
-        </span>
-      </div>
+    body: "No order book to fight. The price you're quoted is the price you get, filled on tap.",
+    spec: "Quote → fill in <1s",
+    glyph: (
+      <svg viewBox="0 0 40 40" className="h-9 w-9" fill="none" aria-hidden>
+        <path d="M22 4 9 23h10l-2 13 14-20H21l1-12Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
     ),
   },
   {
     title: "Parlays",
-    body: `Combine ${LIMITS.PARLAY_MIN_LEGS}–${LIMITS.PARLAY_MAX_LEGS} legs. Odds multiply, ${FEES.PARLAY_FEE_BPS / 100}% fee, max payout $${(LIMITS.PARLAY_MAX_PAYOUT / MICRO).toLocaleString()}.`,
-    visual: (
-      <div className="num flex flex-wrap items-center gap-1.5 text-sm">
-        {["×1.6", "×2.1", "×1.8"].map((x) => (
-          <span key={x} className="rounded-lg border border-line px-2.5 py-1.5 text-white">
-            {x}
-          </span>
-        ))}
-        <span className="text-mute">=</span>
-        <span className="rounded-lg bg-lime px-2.5 py-1.5 font-semibold text-ink">×6.05</span>
-      </div>
+    body: `Chain ${LIMITS.PARLAY_MIN_LEGS} to ${LIMITS.PARLAY_MAX_LEGS} calls into one ticket. Odds multiply; one void leg voids the slip.`,
+    spec: `×1.6 · ×2.1 · ×1.8 = ×6.05 · fee ${FEES.PARLAY_FEE_BPS / 100}%`,
+    glyph: (
+      <svg viewBox="0 0 40 40" className="h-9 w-9" fill="none" aria-hidden>
+        <rect x="4" y="6" width="32" height="8" stroke="currentColor" strokeWidth="1.5" />
+        <rect x="4" y="16" width="32" height="8" stroke="currentColor" strokeWidth="1.5" />
+        <rect x="4" y="26" width="32" height="8" fill="currentColor" />
+      </svg>
     ),
   },
   {
     title: "Early Cash-Out",
-    body: "Lock in profit or cut a loss at the live bid — any time until 30 minutes before close.",
-    visual: (
-      <svg viewBox="0 0 200 48" className="h-12 w-full" aria-hidden>
-        <path d="M0 40 L25 36 L50 38 L75 28 L100 30 L125 18 L150 20 L175 10 L200 6" fill="none" stroke="#D4FF3A" strokeWidth="2" />
-        <circle cx="200" cy="6" r="3.5" fill="#D4FF3A" className="animate-pulseDot" />
+    body: "Lock in profit or cut a loss at the live bid. Available until 30 minutes before the market closes.",
+    spec: `Sell at bid · fee ${FEES.CASHOUT_FEE_BPS / 100}%`,
+    glyph: (
+      <svg viewBox="0 0 40 40" className="h-9 w-9" fill="none" aria-hidden>
+        <path d="M3 32 12 24l7 4 9-12 9-8" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M29 8h8v8" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M3 37h34" stroke="currentColor" strokeWidth="1" strokeDasharray="2 2" />
       </svg>
     ),
   },
   {
     title: "Private Bets",
-    body: "Flip one toggle and your wallet and size disappear from the public feed and leaderboard. You show up as Anonymous.",
-    visual: (
-      <div className="flex items-center gap-3">
-        <span className="rounded-full border border-line px-3 py-1.5 text-sm">Anonymous</span>
-        <span className="num select-none text-sm text-mute blur-[3px]">0x7a3f…c91e · $2,500</span>
-      </div>
+    body: "One toggle hides your wallet and size from the public feed and leaderboard. You print as Anonymous.",
+    spec: "0x7a3f…c91e → Anonymous",
+    glyph: (
+      <svg viewBox="0 0 40 40" className="h-9 w-9" fill="none" aria-hidden>
+        <rect x="8" y="18" width="24" height="17" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M13 18v-5a7 7 0 0 1 14 0v5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M20 24v5" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
     ),
   },
   {
     title: "Copy Top Callers",
-    body: "Follow the sharpest wallets. Their new bets land in your feed with one-tap copy and a badge.",
-    visual: (
-      <div className="flex items-center justify-between">
-        <div className="flex -space-x-2">
-          {["#D4FF3A", "#fff", "#8A8A8A", "#1F1F1F"].map((c, i) => (
-            <span key={i} className="h-8 w-8 rounded-full border-2 border-night" style={{ background: c }} />
-          ))}
-        </div>
-        <span className="rounded-full bg-lime px-3 py-1.5 text-xs font-semibold text-ink">Copy</span>
-      </div>
+    body: "Follow the sharpest wallets. Their new calls land in your feed with a badge and one-tap copy.",
+    spec: "Follow · copy · badge",
+    glyph: (
+      <svg viewBox="0 0 40 40" className="h-9 w-9" fill="none" aria-hidden>
+        <rect x="4" y="4" width="20" height="20" stroke="currentColor" strokeWidth="1.5" />
+        <rect x="16" y="16" width="20" height="20" fill="currentColor" />
+      </svg>
     ),
   },
   {
     title: "Streak Jackpot",
     body: `Call ${STREAK.LENGTH} in a row (min $${STREAK.MIN_STAKE / MICRO} each) and take ${STREAK.PAYOUT_BPS / 100}% of the jackpot pool.`,
-    full: true,
-    visual: (
-      <div className="flex items-center gap-2">
-        {Array.from({ length: STREAK.LENGTH }).map((_, i) => (
-          <span
-            key={i}
-            className={`num flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold sm:h-12 sm:w-12 ${
-              i < STREAK.LENGTH - 1 ? "bg-lime text-ink" : "animate-pulseDot border-2 border-dashed border-lime text-lime"
-            }`}
-          >
-            {i + 1}
-          </span>
+    spec: "● ● ● ● ○  one more",
+    glyph: (
+      <svg viewBox="0 0 40 40" className="h-9 w-9" fill="none" aria-hidden>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <rect key={i} x={3 + i * 7.2} y={30 - i * 6} width="5" height={7 + i * 6} fill={i < 4 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.2" />
         ))}
-        <span className="ml-2 text-sm text-mute">one more…</span>
-      </div>
+      </svg>
     ),
   },
 ];
 
+/** Features as a ruled 3×2 "classifieds" grid. */
 export function Features() {
   return (
-    <section id="features" className="mx-auto max-w-[1400px] px-5 py-24 sm:px-8 sm:py-36">
-      <SectionHeading
-        index="03"
-        eyebrow="Features"
+    <section id="features" aria-labelledby="features-title" className={`${WRAP} scroll-mt-16 pt-20 sm:pt-28`}>
+      <SectionHead
+        id="features-title"
+        folio="03"
+        kicker="Features"
         title={
           <>
-            Built for
-            <br />
-            the call.
+            Built for <em className="italic">the call.</em>
           </>
         }
-        sub="Everything a sportsbook does well, on markets that actually matter — settled by the source, not by us."
+        deck="Everything a good sportsbook does, on markets that actually matter, settled by the source instead of by us."
       />
-      <ul className="mt-14 grid gap-3 md:grid-cols-3">
+      <ul className="mt-12 grid border-l border-t border-rule sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map((f, i) => (
-          <Reveal as="li" key={f.title} delay={(i % 3) * 0.06} className={f.full ? "md:col-span-3" : f.wide ? "md:col-span-2" : ""}>
-            <article className="group flex h-full min-h-[280px] flex-col justify-between gap-10 rounded-3xl border border-line bg-night p-6 transition-colors duration-300 hover:border-white/30 sm:p-8">
-              <div className="flex items-start justify-between">
-                <span className="num text-xs text-mute">0{i + 1}</span>
-              </div>
-              <div className="flex flex-col gap-6">
-                {f.visual}
-                <div>
-                  <h3 className="font-display text-3xl font-black tracking-display sm:text-4xl">{f.title}</h3>
-                  <p className="mt-2 max-w-md text-sm leading-relaxed text-mute sm:text-base">{f.body}</p>
-                </div>
-              </div>
-            </article>
-          </Reveal>
+          <li key={f.title} className="group flex min-h-[248px] flex-col border-b border-r border-rule bg-paper p-6 transition-colors duration-150 hover:bg-card sm:p-7">
+            <div className="flex items-start justify-between">
+              <span className="text-ink transition-colors duration-150 group-hover:text-signal">{f.glyph}</span>
+              <span className="num text-[11px] text-mute">No. {String(i + 1).padStart(2, "0")}</span>
+            </div>
+            <h3 className="mt-6 font-serif text-[32px] leading-none tracking-[-0.02em]">{f.title}</h3>
+            <p className="mt-3 text-[14.5px] leading-relaxed text-ink-2">{f.body}</p>
+            <div className="mt-auto pt-6">
+              <p className="num border-t border-dashed border-rule pt-3 text-[11.5px] text-mute">{f.spec}</p>
+            </div>
+          </li>
         ))}
       </ul>
     </section>

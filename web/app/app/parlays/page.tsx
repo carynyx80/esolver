@@ -1,142 +1,59 @@
 "use client";
-import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { FEES, LIMITS, type Parlay } from "@called/core";
-import { useMarketMap, useMarkets, useMe, useMyParlays, useParlayQuote, usePlaceParlay } from "@/lib/client/hooks";
-import { useSettings, useSlip, toast } from "@/lib/client/store";
-import { usd, cents, multiple, toMicro, timeAgo, pct } from "@/lib/format";
-import { useRequireAuth } from "@/components/app/auth";
-import { AmountPicker } from "@/components/app/bet-panel";
-import { Button, Card, Chip, Empty, PageHeader, Skeleton, Toggle, cx } from "@/components/app/ui";
+import { useMarketMap, useMarkets, useMe, useMyParlays } from "@/lib/client/hooks";
+import { useSlip } from "@/lib/client/store";
+import { usd, cents, timeAgo, usdCompact } from "@/lib/format";
+import { PriceButton } from "@/components/app/bet-panel";
+import { BetSlip } from "@/components/app/slip";
+import { Chip, Countdown, Empty, PageHeader, PriceFlash, ProbBar, SectionHead, SideTag, Skeleton, cx } from "@/components/app/ui";
 import { I } from "@/components/app/icons";
-
-function Slip() {
-  const { legs, remove, clear } = useSlip();
-  const map = useMarketMap();
-  const defaults = useSettings();
-  const [amount, setAmount] = useState(defaults.defaultStake);
-  const [anon, setAnon] = useState(defaults.defaultPrivate);
-  const stake = toMicro(amount);
-  const apiLegs = useMemo(() => legs.map((l) => ({ marketId: l.marketId, side: l.side })), [legs]);
-  const quote = useParlayQuote(apiLegs, stake);
-  const place = usePlaceParlay();
-  const me = useMe();
-  const requireAuth = useRequireAuth();
-
-  const livePrice = (id: string, side: "YES" | "NO", fallback: number) => {
-    const m = map.get(id);
-    return m ? (side === "YES" ? m.yesPrice : 1 - m.yesPrice) : fallback;
-  };
-  const tooFew = legs.length < LIMITS.PARLAY_MIN_LEGS;
-  const insufficient = !!me.data && stake > me.data.balances.available;
-  const reason = tooFew ? `Add ${LIMITS.PARLAY_MIN_LEGS - legs.length} more leg${legs.length === 1 ? "" : "s"}` : stake < LIMITS.MIN_STAKE ? `Min ${usd(LIMITS.MIN_STAKE)}` : insufficient ? "Insufficient balance" : quote.isError ? (quote.error as Error).message : null;
-
-  return (
-    <Card className="p-5 xl:sticky xl:top-24">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-2xl font-bold tracking-tight">Slip</h2>
-        <span className="num text-sm text-mute">{legs.length}/{LIMITS.PARLAY_MAX_LEGS} legs</span>
-      </div>
-      <div className="mt-4 space-y-2">
-        <AnimatePresence initial={false}>
-          {legs.map((l) => (
-            <motion.div key={l.marketId} layout initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3">
-              <Chip tone={l.side === "YES" ? "lime" : "outline"}>{l.side}</Chip>
-              <p className="min-w-0 flex-1 text-sm leading-snug">{l.question}</p>
-              <span className="num text-sm">{cents(livePrice(l.marketId, l.side, l.price))}</span>
-              <button onClick={() => remove(l.marketId)} aria-label="Remove leg" className="text-mute hover:text-white"><I.close width={16} height={16} /></button>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        {!legs.length && <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-mute">Add 2–5 legs from the list or any market&apos;s ticket.</p>}
-      </div>
-
-      <div className="mt-4"><AmountPicker amount={amount} setAmount={setAmount} /></div>
-
-      <div className="mt-4 rounded-2xl border border-line bg-surface p-4 text-sm">
-        <Line label="Combined odds" value={quote.data ? multiple(quote.data.multiple) : "—"} lime />
-        <Line label={`Fee (${FEES.PARLAY_FEE_BPS / 100}%)`} value={quote.data ? usd(quote.data.fee) : "—"} />
-        <Line label="Potential payout" value={quote.data ? usd(quote.data.potentialPayout) : "—"} strong />
-        <Line label="Max payout cap" value={usd(LIMITS.PARLAY_MAX_PAYOUT, { decimals: 0 })} />
-        {quote.data?.capped && <p className="mt-2 text-xs text-lime">Payout capped at the max. Lower your stake for the same return.</p>}
-        <p className="mt-2 text-xs text-mute">All legs must win. Any voided leg voids the parlay and refunds the stake.</p>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm text-white/80"><I.eyeOff width={16} height={16} /> Anonymous</span>
-        <Toggle checked={anon} onChange={setAnon} label="Anonymous parlay" />
-      </div>
-
-      <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
-        <Button
-          size="lg"
-          disabled={!!me.data && !!reason}
-          loading={place.isPending}
-          onClick={() =>
-            requireAuth(() => {
-              if (reason) return;
-              place.mutate(
-                { legs: apiLegs, stake, private: anon },
-                { onSuccess: (p) => { toast.success("Parlay placed", `${legs.length} legs · pays ${usd(p.potentialPayout)}`); clear(); } },
-              );
-            })
-          }
-        >
-          {me.data ? reason ?? `Place parlay · ${usd(stake)}` : "Sign in to place"}
-        </Button>
-        <Button size="lg" variant="ghost" onClick={clear} disabled={!legs.length}>Clear</Button>
-      </div>
-    </Card>
-  );
-}
-
-function Line({ label, value, strong, lime }: { label: string; value: string; strong?: boolean; lime?: boolean }) {
-  return (
-    <div className="flex justify-between py-1"><span className="text-mute">{label}</span><span className={cx("num", strong && "font-semibold", lime && "font-semibold text-lime")}>{value}</span></div>
-  );
-}
 
 function Picker() {
   const markets = useMarkets();
-  const { legs, add, remove } = useSlip();
   const [q, setQ] = useState("");
-  const list = (markets.data ?? []).filter((m) => m.status === "OPEN" && (!q || m.question.toLowerCase().includes(q.toLowerCase()))).slice(0, 30);
+  const list = (markets.data ?? []).filter((m) => m.status === "OPEN" && (!q || m.question.toLowerCase().includes(q.toLowerCase()))).slice(0, 40);
   return (
-    <Card className="p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-display text-xl font-bold tracking-tight">Add legs</h2>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter markets" className="h-9 w-40 rounded-full border border-line bg-surface px-3 text-sm placeholder:text-mute focus:outline-none" />
-      </div>
+    <section>
+      <SectionHead
+        title="Add legs"
+        right={
+          <label className="relative">
+            <I.search width={13} height={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-mute" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" aria-label="Filter markets" className="mb-1 h-7 w-40 rounded-sm border border-rule bg-card pl-7 pr-2 text-[12px] placeholder:text-mute focus:border-ink focus:outline-none" />
+          </label>
+        }
+      />
       {markets.isLoading ? (
-        <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
+        <div className="space-y-px pt-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
+      ) : !list.length ? (
+        <Empty kicker="Nothing on the wire" title="No markets match." />
       ) : (
-        <ul className="divide-y divide-line">
-          {list.map((m) => {
-            const inSlip = legs.find((l) => l.marketId === m.id);
-            const pick = (side: "YES" | "NO") => {
-              if (inSlip?.side === side) { remove(m.id); return; }
-              const r = add({ marketId: m.id, side, question: m.question, price: side === "YES" ? m.yesPrice : 1 - m.yesPrice });
-              if (r === "full") toast.error("Slip is full", `Max ${LIMITS.PARLAY_MAX_LEGS} legs`);
-            };
-            return (
-              <li key={m.id} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{m.question}</p>
-                  <p className="text-xs text-mute">{m.category} · <span className="num">{pct(m.yesPrice)}</span> YES</p>
-                </div>
-                <button onClick={() => pick("YES")} aria-pressed={inSlip?.side === "YES"} className={cx("num h-9 rounded-lg px-3 text-xs font-bold", inSlip?.side === "YES" ? "bg-lime text-black" : "border border-lime/50 text-lime")}>YES {cents(m.yesPrice)}</button>
-                <button onClick={() => pick("NO")} aria-pressed={inSlip?.side === "NO"} className={cx("num h-9 rounded-lg px-3 text-xs font-bold", inSlip?.side === "NO" ? "bg-white text-black" : "border border-white/60")}>NO {cents(1 - m.yesPrice)}</button>
-              </li>
-            );
-          })}
+        <ul className="bg-card">
+          {list.map((m) => (
+            <li key={m.id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-b border-rule px-3 py-2.5 sm:grid-cols-[1fr_72px_auto]">
+              <div className="min-w-0">
+                <p className="caps text-[10px] text-mute">{m.category} · <Countdown to={m.closesAt} className="normal-case tracking-normal" /></p>
+                <p className="line-clamp-2 text-[13.5px] font-medium leading-snug">{m.question}</p>
+              </div>
+              <div className="hidden sm:block">
+                <PriceFlash value={m.yesPrice} className="text-[13px] font-semibold" />
+                <ProbBar p={m.yesPrice} className="mt-1" />
+              </div>
+              <div className="col-span-2 grid grid-cols-2 gap-1.5 sm:col-span-1 sm:w-[196px]">
+                <PriceButton m={m} side="YES" size="sm" />
+                <PriceButton m={m} side="NO" size="sm" />
+              </div>
+            </li>
+          ))}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }
 
 function LegResult({ r }: { r?: "WON" | "LOST" | "VOID" | null }) {
-  if (r === "WON") return <Chip tone="lime">Won</Chip>;
+  if (r === "WON") return <Chip tone="yes">Won</Chip>;
   if (r === "LOST") return <Chip>Lost</Chip>;
   if (r === "VOID") return <Chip>Void</Chip>;
   return <Chip tone="outline">Pending</Chip>;
@@ -149,33 +66,33 @@ function MyParlays() {
   if (!me.data) return null;
   return (
     <section className="mt-10">
-      <h2 className="mb-4 font-display text-3xl font-extrabold tracking-tight">Your parlays</h2>
-      {parlays.isLoading ? <Skeleton className="h-40" /> : !parlays.data?.length ? (
-        <Empty title="No parlays yet" body="Combine 2–5 calls for a bigger multiple." />
+      <SectionHead serif title="Your parlays" right={<span className="caps mb-1 text-[10px] text-mute">{parlays.data?.length ?? 0} on file</span>} />
+      {parlays.isLoading ? <Skeleton className="mt-3 h-40" /> : !parlays.data?.length ? (
+        <Empty kicker="No tickets filed" title="No parlays yet." body="Combine two to five calls for a bigger multiple." />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-4 pt-4 lg:grid-cols-2">
           {parlays.data.map((p: Parlay) => (
-            <Card key={p.id} className={cx("p-4", p.status === "WON" && "border-lime/40")}>
-              <div className="flex items-center gap-2">
-                <Chip tone={p.status === "WON" ? "lime" : p.status === "OPEN" ? "outline" : "mute"}>{p.status}</Chip>
-                <span className="text-xs text-mute">{p.legs.length} legs · {timeAgo(p.createdAt)}</span>
-                {p.private && <Chip>Anonymous</Chip>}
-              </div>
-              <ul className="mt-3 space-y-1.5">
+            <article key={p.id} className={cx("border bg-card", p.status === "WON" ? "border-yes" : "border-rule-strong")}>
+              <header className="flex items-center gap-2 border-b border-rule px-3 py-2">
+                <Chip tone={p.status === "WON" ? "yes" : p.status === "OPEN" ? "signal" : "mute"}>{p.status.replace("_", " ")}</Chip>
+                <span className="num text-[11px] text-mute">{p.legs.length} legs · {timeAgo(p.createdAt)}</span>
+                {p.private && <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-mute"><I.eyeOff width={11} height={11} />anon</span>}
+              </header>
+              <ul>
                 {p.legs.map((l) => (
-                  <li key={l.marketId} className="flex items-center gap-2 text-sm">
-                    <Chip tone={l.side === "YES" ? "lime" : "outline"}>{l.side}</Chip>
+                  <li key={l.marketId} className="flex items-center gap-2 border-b border-rule px-3 py-2 text-[13px]">
+                    <SideTag side={l.side} />
                     <span className="min-w-0 flex-1 truncate">{map.get(l.marketId)?.question ?? l.marketId}</span>
-                    <span className="num text-xs text-mute">{cents(l.price)}</span>
+                    <span className="num text-[12px] text-ink-2">{cents(l.price)}</span>
                     <LegResult r={l.result} />
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 flex gap-6 text-sm">
-                <span className="text-mute">Stake <span className="num text-white">{usd(p.stake)}</span></span>
-                <span className="text-mute">{p.status === "OPEN" ? "To win" : "Paid"} <span className={cx("num", p.status !== "LOST" && "text-lime")}>{usd(p.status === "OPEN" ? p.potentialPayout : p.payout)}</span></span>
-              </div>
-            </Card>
+              <footer className="flex items-baseline justify-between px-3 py-2.5 text-[13px]">
+                <span className="text-ink-2">Stake <span className="num font-semibold text-ink">{usd(p.stake)}</span></span>
+                <span className="text-ink-2">{p.status === "OPEN" ? "To win" : "Paid"} <span className={cx("num font-semibold", p.status === "WON" || p.status === "OPEN" ? "text-yes" : "text-ink")}>{usd(p.status === "OPEN" ? p.potentialPayout : p.payout)}</span></span>
+              </footer>
+            </article>
           ))}
         </div>
       )}
@@ -184,12 +101,19 @@ function MyParlays() {
 }
 
 export default function ParlaysPage() {
+  const setMode = useSlip((s) => s.setMode);
+  // landing here means the user wants to build a parlay
+  useEffect(() => setMode("parlay"), [setMode]);
   return (
     <>
-      <PageHeader title="Parlays" sub={`2–5 legs. Odds multiply. ${FEES.PARLAY_FEE_BPS / 100}% fee. Max payout ${usd(LIMITS.PARLAY_MAX_PAYOUT, { decimals: 0 })}.`} />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <div className="order-2 min-w-0 xl:order-1"><Picker /></div>
-        <div className="order-1 xl:order-2"><Slip /></div>
+      <PageHeader
+        kicker="Trade"
+        title="Parlays"
+        sub={<>Two to five legs. Odds multiply. <span className="num">{FEES.PARLAY_FEE_BPS / 100}%</span> fee. Max payout <span className="num">{usdCompact(LIMITS.PARLAY_MAX_PAYOUT)}</span>.</>}
+      />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-1">
+        <div className="order-2 min-w-0 lg:order-1"><Picker /></div>
+        <div className="order-1 lg:order-2 xl:hidden"><div className="lg:sticky lg:top-[68px]"><BetSlip variant="inline" /></div></div>
       </div>
       <MyParlays />
     </>

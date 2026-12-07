@@ -2,9 +2,9 @@
  * Single source of truth for product constants. Rename the product by editing APP_NAME / TOKEN_SYMBOL.
  * Money is always integer micro-USDC (1 USDC = 1_000_000). Prices are probabilities in (0,1).
  */
-export const APP_NAME = "CALLED";
-export const TOKEN_SYMBOL = "$CALLED";
-export const TOKEN_TICKER = "CALLED";
+export const APP_NAME = "Resolved Markets";
+export const TOKEN_SYMBOL = "$RESOLVED";
+export const TOKEN_TICKER = "RESOLVED";
 
 export const ELYSIUM = {
   chainId: 99901,

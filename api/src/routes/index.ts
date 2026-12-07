@@ -194,7 +194,7 @@ export async function registerRoutes(app: FastifyInstance, ctx: Ctx) {
     const p = await prisma.position.findUnique({ where: { id: positionId }, include: { market: true, user: true } });
     if (!p || p.status !== "WON") throw err.notFound("Winning position");
     const multiple = Math.round((toNum(p.payout) / toNum(p.stake)) * 100) / 100;
-    const text = `I called it: ${p.side} on "${p.market.question}" — ${multiple}x on CALLED`;
+    const text = `I called it: ${p.side} on "${p.market.question}" — ${multiple}x on Resolved Markets`;
     return {
       positionId: p.id,
       market: { id: p.market.id, question: p.market.question, category: p.market.category, imageEmoji: p.market.imageEmoji },

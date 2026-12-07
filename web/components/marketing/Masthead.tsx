@@ -65,7 +65,7 @@ export function Masthead({
             <p className="mt-1 font-serif text-[17px] italic text-ink-2">Settled by Hyperliquid.</p>
           </div>
           <Link href="/" aria-label={`${appName} home`} className="justify-self-start md:justify-self-center">
-            <span className="block font-serif text-[48px] leading-[0.85] tracking-[-0.02em] sm:text-[72px] lg:text-[96px]">{appName}</span>
+            <span className="block whitespace-nowrap font-serif text-[36px] leading-[0.9] tracking-[-0.02em] sm:text-[56px] lg:text-[72px]">{appName}</span>
           </Link>
           <div className="flex items-center justify-end gap-4">
             <p className="caps hidden text-right !text-[10px] !leading-relaxed text-mute lg:block">

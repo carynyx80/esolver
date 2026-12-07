@@ -1,5 +1,5 @@
 /**
- * MemoryEngine — the whole CALLED backend in memory, for the browser "paper demo" (no api deployed) and tests.
+ * MemoryEngine — the whole Resolved Markets backend in memory, for the browser "paper demo" (no api deployed) and tests.
  * Implements CalledClient on top of the same pure functions the api uses (pricing / ledger / settle / exposure).
  *
  * PAPER MODE ONLY:

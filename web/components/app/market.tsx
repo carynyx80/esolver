@@ -8,7 +8,7 @@ import { usdCompact, pct, dateTime, cents, delta as fmtDelta, usd, timeAgo, msLe
 import { PriceButton } from "./bet-panel";
 import { Chip, Countdown, cx, LiveDot, PriceFlash, ProbBar, SideTag, Skeleton, Th, useNow } from "./ui";
 
-export const SOURCE_LABEL: Record<MarketSourceName, string> = { hyperliquid: "Hyperliquid", polymarket: "Polymarket", paper: "CALLED paper oracle" };
+export const SOURCE_LABEL: Record<MarketSourceName, string> = { hyperliquid: "Hyperliquid", polymarket: "Polymarket", paper: "Paper oracle" };
 export const marketHref = (id: string) => `/app/markets/${encodeURIComponent(id)}`;
 
 export function MarketStatusChip({ m }: { m: Market }) {

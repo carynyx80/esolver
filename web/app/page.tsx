@@ -18,7 +18,7 @@ import { API_URL, COMPANY_WALLET, getPublicData } from "@/lib/public-data";
 // ISR: markets/stats refresh every 30s at the edge; countdowns and the reserve read are live client-side.
 export const revalidate = 30;
 
-const SOURCE_LABEL = { api: "CALLED API", hyperliquid: "Hyperliquid HIP-4", paper: "Paper source", sample: "Sample data" } as const;
+const SOURCE_LABEL = { api: "Resolved Markets API", hyperliquid: "Hyperliquid HIP-4", paper: "Paper source", sample: "Sample data" } as const;
 
 export default async function HomePage() {
   const data = await getPublicData();

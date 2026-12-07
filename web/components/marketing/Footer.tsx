@@ -43,7 +43,7 @@ export function SiteFooter() {
     <footer className={`${WRAP} pb-10 pt-12`}>
       <div className="grid gap-8 border-b border-rule pb-10 md:grid-cols-12">
         <div className="md:col-span-5">
-          <p className="font-serif text-[44px] leading-none tracking-[-0.02em]">{APP_NAME}</p>
+          <p className="font-serif text-[36px] leading-none sm:text-[44px] tracking-[-0.02em]">{APP_NAME}</p>
           <p className="mt-3 max-w-xs text-[14px] leading-relaxed text-ink-2">
             Instant-fill prediction markets on {ELYSIUM.name}. Fees burn {TOKEN_SYMBOL}.
           </p>

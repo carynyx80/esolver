@@ -1,4 +1,4 @@
-# CALLED — fast prediction-market betting on Elysium
+# Resolved Markets — fast prediction-market betting on Elysium
 
 Bet Yes/No on real-world outcomes with instant fills, parlays, early cash-out, private bets, copy-callers, a streak jackpot and a token flywheel.
 Liquidity and settlement come from **Hyperliquid HIP-4 outcome markets** (Polymarket read-only adapter included). All betting logic is **off-chain**: users deposit bridged USDC on **Elysium (chainId 99901)** to the company wallet, a double-entry ledger tracks everything, and a worker hedges net exposure on Hyperliquid and pays withdrawals.

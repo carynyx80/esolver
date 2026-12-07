@@ -1,4 +1,4 @@
-# CALLED design system: "Trading Floor"
+# Resolved Markets design system: "Trading Floor"
 
 This replaces the old Framer-style look (black, lime glow, 3D cards, grain, magnetic buttons, Lenis). Remove those patterns.
 

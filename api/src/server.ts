@@ -9,7 +9,7 @@ let stopJobs: (() => Promise<void>) | null = null;
 if (env.EMBEDDED_WORKER) stopJobs = await startScheduler(ctx);
 
 await app.listen({ port: env.PORT, host: env.HOST });
-app.log.info({ paper: env.PAPER_MODE, source: env.MARKET_SOURCE, embeddedWorker: env.EMBEDDED_WORKER }, "CALLED api listening");
+app.log.info({ paper: env.PAPER_MODE, source: env.MARKET_SOURCE, embeddedWorker: env.EMBEDDED_WORKER }, "Resolved Markets api listening");
 
 const shutdown = async () => {
   await stopJobs?.();

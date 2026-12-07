@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
-import { Inter_Tight } from "next/font/google";
+import { Instrument_Serif } from "next/font/google";
 import { APP_NAME } from "@called/core";
 import "./globals.css";
 
-const display = Inter_Tight({ subsets: ["latin"], variable: "--font-display", weight: ["400", "500", "700", "800", "900"], display: "swap" });
+const serif = Instrument_Serif({ subsets: ["latin"], variable: "--font-serif", weight: "400", style: ["normal", "italic"], display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
@@ -14,12 +14,12 @@ export const metadata: Metadata = {
   openGraph: { title: `${APP_NAME} — Call it. Get paid.`, description: "Instant-fill prediction markets on Elysium." },
   twitter: { card: "summary_large_image" },
 };
-export const viewport: Viewport = { themeColor: "#000000", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#F4F1E9", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable}`}>
-      <body className="grain bg-ink text-white">{children}</body>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${serif.variable}`}>
+      <body className="bg-paper text-ink">{children}</body>
     </html>
   );
 }

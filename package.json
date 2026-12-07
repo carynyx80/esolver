@@ -1,0 +1,17 @@
+{
+  "name": "called-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "dev:web": "pnpm --filter @called/web dev",
+    "dev:api": "pnpm --filter @called/api dev",
+    "dev:worker": "pnpm --filter @called/worker dev",
+    "db:migrate": "pnpm --filter @called/db migrate",
+    "db:seed": "pnpm --filter @called/db seed",
+    "e2e": "pnpm --filter @called/api e2e"
+  },
+  "engines": { "node": ">=20" }
+}

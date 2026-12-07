@@ -1,0 +1,260 @@
+// Money columns are BigInt micro-USDC (1 USDC = 1_000_000). Balances are NEVER stored: always derived from LedgerLine.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+enum Side {
+  YES
+  NO
+}
+enum MarketStatus {
+  OPEN
+  PAUSED
+  CLOSED
+  RESOLVED
+  VOID
+}
+enum PositionStatus {
+  OPEN
+  WON
+  LOST
+  CASHED_OUT
+  VOID
+}
+enum DepositStatus {
+  PENDING
+  CREDITED
+  UNMATCHED
+}
+enum WithdrawalStatus {
+  REQUESTED
+  NEEDS_APPROVAL
+  APPROVED
+  SENDING
+  SENT
+  REJECTED
+  FAILED
+}
+enum HedgeStatus {
+  PENDING
+  FILLED
+  PARTIAL
+  FAILED
+  SKIPPED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  address      String   @unique // lowercased 0x
+  displayName  String?
+  role         Role     @default(USER)
+  depositNonce Int      @unique // amount nonce: deposits whose micro amount % 1000 == nonce % 1000 can be matched; primary match is sender address
+  streak       Int      @default(0)
+  bestStreak   Int      @default(0)
+  stakedTokens BigInt   @default(0) // whole tokens staked (off-chain record of on-chain stake or paper stake)
+  createdAt    DateTime @default(now())
+  sessions     Session[]
+  positions    Position[]
+  parlays      Parlay[]
+  deposits     Deposit[]
+  withdrawals  Withdrawal[]
+  following    Follow[] @relation("follower")
+  followers    Follow[] @relation("followee")
+  notifications Notification[]
+}
+
+model Session {
+  id        String   @id // random token
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model SiweNonce {
+  nonce     String   @id
+  expiresAt DateTime
+  used      Boolean  @default(false)
+}
+
+model Market {
+  id         String       @id // "<source>:<sourceId>"
+  source     String
+  sourceId   String
+  question   String
+  category   String
+  closesAt   DateTime
+  status     MarketStatus @default(OPEN)
+  yesPrice   Float        @default(0.5)
+  volume     BigInt       @default(0)
+  resolution Side?
+  imageEmoji String?
+  curated    Boolean      @default(true)
+  earlyAccessUntil DateTime? // only staked tiers with earlyAccess can bet before this
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  positions  Position[]
+  hedges     Hedge[]
+  @@unique([source, sourceId])
+  @@index([status, closesAt])
+}
+
+model Position {
+  id         String         @id @default(cuid())
+  userId     String
+  user       User           @relation(fields: [userId], references: [id])
+  marketId   String
+  market     Market         @relation(fields: [marketId], references: [id])
+  side       Side
+  stake      BigInt
+  fee        BigInt
+  shares     Float
+  price      Float
+  status     PositionStatus @default(OPEN)
+  private    Boolean        @default(false)
+  payout     BigInt         @default(0)
+  copiedFromUserId String?
+  idempotencyKey String     @unique
+  createdAt  DateTime       @default(now())
+  settledAt  DateTime?
+  @@index([marketId, status])
+  @@index([userId, createdAt])
+}
+
+model Parlay {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id])
+  legs            Json           // ParlayLeg[]
+  stake           BigInt
+  fee             BigInt
+  potentialPayout BigInt
+  status          PositionStatus @default(OPEN)
+  private         Boolean        @default(false)
+  payout          BigInt         @default(0)
+  idempotencyKey  String         @unique
+  createdAt       DateTime       @default(now())
+  settledAt       DateTime?
+}
+
+model LedgerEntry {
+  id        String       @id @default(cuid())
+  kind      String
+  ref       String       // e.g. position id, deposit tx hash
+  memo      String?
+  idempotencyKey String? @unique
+  createdAt DateTime     @default(now())
+  lines     LedgerLine[]
+  @@index([kind, createdAt])
+}
+
+model LedgerLine {
+  id       String      @id @default(cuid())
+  entryId  String
+  entry    LedgerEntry @relation(fields: [entryId], references: [id])
+  account  String
+  amount   BigInt      // + debit, - credit; per entry sum == 0
+  @@index([account])
+}
+
+model Deposit {
+  id          String        @id @default(cuid())
+  txHash      String
+  logIndex    Int
+  fromAddress String
+  amount      BigInt
+  blockNumber BigInt
+  status      DepositStatus @default(PENDING)
+  userId      String?
+  user        User?         @relation(fields: [userId], references: [id])
+  createdAt   DateTime      @default(now())
+  creditedAt  DateTime?
+  @@unique([txHash, logIndex])
+}
+
+model Withdrawal {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id])
+  toAddress  String
+  amount     BigInt
+  status     WithdrawalStatus @default(REQUESTED)
+  txHash     String?
+  error      String?
+  idempotencyKey String       @unique
+  approvedBy String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  @@index([status])
+}
+
+model Hedge {
+  id            String      @id @default(cuid())
+  marketId      String
+  market        Market      @relation(fields: [marketId], references: [id])
+  side          Side
+  size          Float
+  limitPrice    Float
+  filledSize    Float       @default(0)
+  avgPrice      Float       @default(0)
+  status        HedgeStatus @default(PENDING)
+  clientOrderId String      @unique
+  txRef         String?
+  error         String?
+  createdAt     DateTime    @default(now())
+}
+
+model Burn {
+  id          String   @id @default(cuid())
+  usdcAmount  BigInt
+  tokenAmount String   // decimal string (18 decimals)
+  swapTxHash  String?
+  burnTxHash  String?
+  paper       Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Follow {
+  followerId String
+  followeeId String
+  follower   User     @relation("follower", fields: [followerId], references: [id])
+  followee   User     @relation("followee", fields: [followeeId], references: [id])
+  createdAt  DateTime @default(now())
+  @@id([followerId, followeeId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  kind      String   // COPY_BET, WIN, STREAK, WITHDRAWAL
+  payload   Json
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String   // user id, "system", "worker:<name>"
+  action    String
+  target    String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+  @@index([action, createdAt])
+}
+
+model Setting {
+  key   String @id // e.g. "withdrawals_killswitch", "worker_cursor:deposits"
+  value Json
+}

@@ -16,7 +16,7 @@ export default {
         sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
-      letterSpacing: { tightest: "-0.06em" },
+      letterSpacing: { tightest: "-0.06em", display: "-0.045em" },
       keyframes: {
         marquee: { from: { transform: "translateX(0)" }, to: { transform: "translateX(-50%)" } },
         pulseDot: { "0%,100%": { opacity: "1" }, "50%": { opacity: ".3" } },

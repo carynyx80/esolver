@@ -19,6 +19,7 @@ export interface Market {
   volume: Micro;            // our volume
   resolution?: Side | null; // when RESOLVED
   imageEmoji?: string;
+  curated?: boolean;        // admin curation flag (optional)
 }
 
 export interface Quote {

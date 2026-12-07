@@ -75,3 +75,6 @@ export const CATEGORIES = ["Crypto", "Sports", "Politics", "Macro", "Culture"] a
 export const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
 
 export const SOCIALS = { x: "https://x.com/" };
+
+/** Public company deposit wallet on Elysium mainnet. Override with COMPANY_WALLET_ADDRESS / NEXT_PUBLIC_COMPANY_WALLET. Its private key lives ONLY in the worker's env. */
+export const DEFAULT_COMPANY_WALLET = "0x0B6a2a3AB3189B7643e3B81F4e67a9aF78FBDF58";

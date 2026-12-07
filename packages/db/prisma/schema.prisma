@@ -179,6 +179,7 @@ model Deposit {
   createdAt   DateTime      @default(now())
   creditedAt  DateTime?
   @@unique([txHash, logIndex])
+  @@index([status])
 }
 
 model Withdrawal {
@@ -210,7 +211,9 @@ model Hedge {
   clientOrderId String      @unique
   txRef         String?
   error         String?
+  notional      BigInt      @default(0) // micro-USDC spent (filledSize * avgPrice), mirrored by a HEDGE ledger entry
   createdAt     DateTime    @default(now())
+  @@index([marketId, status])
 }
 
 model Burn {
@@ -220,6 +223,8 @@ model Burn {
   swapTxHash  String?
   burnTxHash  String?
   paper       Boolean  @default(false)
+  status      String   @default("CONFIRMED") // PENDING (live swap in flight) | CONFIRMED | FAILED
+  error       String?
   createdAt   DateTime @default(now())
 }
 

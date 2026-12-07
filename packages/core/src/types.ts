@@ -62,7 +62,8 @@ export type AccountName =
   | "pool:ops"
   | "external:deposits"   // chain inflow (negative balance mirrors company wallet inflows)
   | "external:withdrawals"
-  | "external:burned";
+  | "external:burned"
+  | "external:hedge_pnl"; // venue P&L on settled hedges
 
 export type LedgerKind =
   | "DEPOSIT" | "BET" | "PARLAY" | "CASHOUT" | "PAYOUT" | "REFUND" | "FEE" | "FEE_SPLIT"

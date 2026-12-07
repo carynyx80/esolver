@@ -43,6 +43,8 @@ export const L = {
   burn: (amount: Micro) => lines(["pool:burn", -amount], ["external:burned", amount]),
   /** positive = move bankroll to the hedge venue, negative = unwind */
   hedge: (amount: Micro) => lines(["house:book", -amount], ["house:hedge", amount]),
+  /** settle a hedge after its market resolves: capital `notional` leaves house:hedge, `value` (what the venue paid) returns to house:book, the difference is venue P&L */
+  hedgeSettle: (notional: Micro, value: Micro) => lines(["house:hedge", -notional], ["house:book", value], ["external:hedge_pnl", notional - value]),
 };
 
 export function assertBalanced(ls: LedgerLine[]): void {

@@ -3,12 +3,12 @@
  * via core settlePosition/settleParlay, update streaks (streak jackpot via L.jackpotPayout), notify winners.
  * Idempotent: only OPEN rows are claimed (updateMany where status=OPEN) and ledger entries carry unique keys.
  */
-import { L, STREAK, nextStreak, settleParlay, settlePosition, streakPayout, tierFor, type Side } from "@called/core";
+import { L, MICRO, STREAK, nextStreak, settleParlay, settlePosition, streakPayout, tierFor, type Side } from "@called/core";
 import { accountBalance, audit, postEntry, prisma, serializable, toNum, type Prisma } from "@called/db";
 import type { Ctx } from "../context";
 import { parlayDto, positionDto } from "../lib/map";
 
-export interface SettlementResult { closed: number; resolved: number; voided: number; positions: number; parlays: number; jackpots: number }
+export interface SettlementResult { closed: number; resolved: number; voided: number; positions: number; parlays: number; jackpots: number; hedges: number }
 
 export async function closeExpiredMarkets(ctx: Ctx): Promise<number> {
   const r = await prisma.market.updateMany({ where: { status: { in: ["OPEN", "PAUSED"] }, closesAt: { lte: new Date(ctx.now()) } }, data: { status: "CLOSED" } });
@@ -134,9 +134,33 @@ export async function settleOpenBets(ctx: Ctx): Promise<{ positions: number; par
   return { positions, parlays, jackpots };
 }
 
+/**
+ * Unwind filled hedges on decided markets: the venue pays filledSize USDC per share on the winning side, 0 on the
+ * losing side; on VOID we assume the venue refunds cost (notional). Idempotent per hedge via the ledger key.
+ */
+export async function settleHedges(ctx: Ctx): Promise<number> {
+  const hedges = await prisma.hedge.findMany({
+    where: { status: { in: ["FILLED", "PARTIAL"] }, market: { status: { in: ["RESOLVED", "VOID"] } } },
+    include: { market: true },
+  });
+  let n = 0;
+  for (const h of hedges) {
+    const notional = toNum(h.notional);
+    if (notional <= 0) continue;
+    const value = h.market.status === "VOID" ? notional : h.market.resolution === h.side ? Math.floor(h.filledSize * MICRO) : 0;
+    const r = await postEntry(prisma, { kind: "HEDGE", ref: h.id, lines: L.hedgeSettle(notional, value), idempotencyKey: `hedge-settle:${h.id}`, memo: `settle ${h.side} ${h.filledSize} → ${value}` });
+    if (r.created) {
+      n++;
+      await audit(prisma, { actor: "worker:settlement", action: "hedge.settle", target: h.id, meta: { notional, value } });
+    }
+  }
+  return n;
+}
+
 export async function runSettlement(ctx: Ctx): Promise<SettlementResult> {
   const closed = await closeExpiredMarkets(ctx);
   const { resolved, voided } = await resolveClosedMarkets(ctx);
   const s = await settleOpenBets(ctx);
-  return { closed, resolved, voided, ...s };
+  const hedges = await settleHedges(ctx);
+  return { closed, resolved, voided, ...s, hedges };
 }

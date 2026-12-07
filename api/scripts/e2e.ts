@@ -290,7 +290,9 @@ async function main() {
       const par = await prisma.parlay.findUniqueOrThrow({ where: { id: parlayId! } });
       check("parlay settled", par.status === "WON" && Number(par.payout) === Number(par.potentialPayout), par.status);
       const again = await settlement.runSettlement(ctx);
-      check("settlement idempotent", again.positions === 0 && again.parlays === 0);
+      check("settlement idempotent", again.positions === 0 && again.parlays === 0 && again.hedges === 0);
+      const hedgeBal = await prisma.ledgerLine.aggregate({ where: { account: "house:hedge", entry: { ref: { in: (await prisma.hedge.findMany({ where: { market: { status: { in: ["RESOLVED", "VOID"] } } }, select: { id: true } })).map((h) => h.id) } } }, _sum: { amount: true } });
+      check("hedges on settled markets unwound (house:hedge → 0)", s.hedges >= 1 && Number(hedgeBal._sum.amount ?? 0) === 0, `${s.hedges} hedges settled`);
       const share = await http("GET", `/v1/share/${pos!.id}`);
       check("share card for won position", share.status === 200 && share.body.multiple > 1 && share.body.xIntentUrl.includes("twitter.com/intent"), `${share.body.multiple}x`);
       const lb = await http<any[]>("GET", "/v1/leaderboard");

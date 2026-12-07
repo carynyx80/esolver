@@ -4,7 +4,7 @@ import { allBalances, prisma, toNum } from "@called/db";
 import type { Ctx } from "../context";
 import { usdcBalanceOf } from "../lib/chain";
 import { positionDto, withdrawalDto } from "../lib/map";
-import { isKillSwitchOn } from "./withdrawals";
+import { withdrawalsPaused } from "./withdrawals";
 
 let reservesCache: { t: number; wallet: number | null; hedge: number | null } | null = null;
 
@@ -82,6 +82,6 @@ export async function adminOverview(ctx: Ctx): Promise<AdminOverview> {
     withdrawals: withdrawals.map((w) => ({ ...withdrawalDto(w), userAddress: w.user.address })),
     fees: { total: Object.values(byKind).reduce((a, b) => a + b, 0), burn: pool("pool:burn"), jackpot: pool("pool:jackpot"), ops: pool("pool:ops"), byKind },
     treasury: stats.reserves,
-    killSwitch: await isKillSwitchOn(prisma),
+    killSwitch: await withdrawalsPaused(ctx, prisma),
   };
 }

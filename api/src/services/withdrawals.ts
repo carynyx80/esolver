@@ -13,6 +13,10 @@ import { withdrawalDto } from "../lib/map";
 
 export const isKillSwitchOn = (db: Db) => getSetting<boolean>(db, SETTING.KILLSWITCH, false);
 
+/** Live mode without the signing key can't pay out: treat withdrawals as paused instead of failing each one. */
+export const missingPayoutKey = (ctx: Ctx) => !ctx.env.PAPER_MODE && !ctx.env.COMPANY_WALLET_PRIVATE_KEY;
+export const withdrawalsPaused = async (ctx: Ctx, db: Db) => missingPayoutKey(ctx) || (await isKillSwitchOn(db));
+
 export async function setKillSwitch(actor: string, on: boolean, ip?: string) {
   await setSetting(prisma, SETTING.KILLSWITCH, on);
   await audit(prisma, { actor, action: "admin.killswitch", meta: { on }, ip });
@@ -28,7 +32,7 @@ export async function requestWithdrawal(ctx: Ctx, userId: string, args: { toAddr
     const w = await serializable(async (tx) => {
       const again = await tx.withdrawal.findUnique({ where: { idempotencyKey: key } });
       if (again) return again;
-      if (await isKillSwitchOn(tx)) throw new CalledError("WITHDRAWALS_PAUSED", "Withdrawals are temporarily paused", 503);
+      if (await withdrawalsPaused(ctx, tx)) throw new CalledError("WITHDRAWALS_PAUSED", "Withdrawals are temporarily paused", 503);
       const since = new Date(ctx.now() - 24 * 3600 * 1000);
       const agg = await tx.withdrawal.aggregate({ where: { userId, createdAt: { gte: since }, status: { notIn: ["REJECTED", "FAILED"] } }, _sum: { amount: true } });
       if (toNum(agg._sum.amount) + args.amount > LIMITS.WITHDRAW_DAILY_MAX) throw new CalledError("DAILY_LIMIT", `Daily withdrawal limit is ${LIMITS.WITHDRAW_DAILY_MAX / MICRO} USDC`, 400);
@@ -86,12 +90,12 @@ export interface WithdrawRunResult { sent: number; failed: number; paused: boole
 
 /** Worker: send APPROVED withdrawals. Respects the kill switch. Paper mode fakes the tx hash. */
 export async function processWithdrawals(ctx: Ctx, limit = 20): Promise<WithdrawRunResult> {
-  if (await isKillSwitchOn(prisma)) return { sent: 0, failed: 0, paused: true };
+  if (await withdrawalsPaused(ctx, prisma)) return { sent: 0, failed: 0, paused: true };
   const res: WithdrawRunResult = { sent: 0, failed: 0, paused: false };
   await recoverSending(ctx);
   const batch = await prisma.withdrawal.findMany({ where: { status: "APPROVED" }, orderBy: { createdAt: "asc" }, take: limit });
   for (const w of batch) {
-    if (await isKillSwitchOn(prisma)) { res.paused = true; break; }
+    if (await withdrawalsPaused(ctx, prisma)) { res.paused = true; break; }
     const claim = await prisma.withdrawal.updateMany({ where: { id: w.id, status: "APPROVED" }, data: { status: "SENDING" } });
     if (claim.count !== 1) continue;
     try {
